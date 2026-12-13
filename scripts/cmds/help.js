@@ -1,49 +1,21 @@
 const { getPrefix } = global.utils;
 const { commands, aliases } = global.GoatBot;
 
-// ---------- Avatar effect helpers ----------
-const avatarEffects = ["avatar_love", "avatar_anger", "avatar_laugh", "avatar_cry"];
-const withEffect = (body) => ({
-        body,
-        effect: avatarEffects[Math.floor(Math.random() * avatarEffects.length)]
-});
-
-// ইফেক্টসহ পাঠায়; ইফেক্ট পাঠাতে fail করলেই শুধু সাধারণ মেসেজ যাবে
-const sendFx = async (message, body) => {
-        try {
-                return await message.reply(withEffect(body));
-        } catch (e) {
-                try {
-                        return await message.reply(body);
-                } catch (e2) {
-                        return null;
-                }
-        }
-};
-
-// Unsend safely after a delay
-const autoUnsend = (message, sent, ms = 80000) => {
-        if (!sent || !sent.messageID) return;
-        setTimeout(() => {
-                try { message.unsend(sent.messageID); } catch (e) {}
-        }, ms);
-};
-
 module.exports = {
         config: {
                 name: "help",
-                version: "1.8",
+                version: "1.7",
                 author: "MahMUD",
                 countDown: 5,
                 role: 0,
                 shortDescription: {
                         en: "View command usage and list all commands",
-                        bn: "কমান্ড ব্যবহারের নিয়ম এবং তালিকা দেখুন",
+                        bn: "কমান্ড ব্যবহারের নিয়ম এবং তালিকা দেখুন",
                         vi: "Xem cách sử dụng và danh sách lệnh"
                 },
                 longDescription: {
                         en: "View command usage and list all commands directly",
-                        bn: "কমান্ড ব্যবহারের নিয়ম এবং তালিকা দেখুন",
+                        bn: "কমান্ড ব্যবহারের নিয়ম এবং তালিকা দেখুন",
                         vi: "Xem cách sử dụng và danh sách lệnh"
                 },
                 category: "info",
@@ -67,7 +39,7 @@ module.exports = {
 
                         for (const [name, value] of commands) {
                                 if (value.config.role > 0 && role < value.config.role) continue;
-
+                                
                                 const category = value.config.category || "Uncategorized";
                                 categories[category] = categories[category] || { commands: [] };
                                 if (!categories[category].commands.includes(name)) {
@@ -86,16 +58,16 @@ module.exports = {
                         });
 
                         const totalCommands = commands.size;
-                        const helpHint = langCode === "bn" ? `বিস্তারিত দেখতে ${prefix}help <কমান্ড> লিখুন।` :
-                                         langCode === "vi" ? `Nhập ${prefix}help <lệnh> để xem chi tiết.` :
-                                         `Type ${prefix}help <cmd> to see details.`;
+                        let helpHint = langCode === "bn" ? `বিস্তারিত দেখতে ${prefix}help <কমান্ড> লিখুন।` : 
+                                       langCode === "vi" ? `Nhập ${prefix}help <lệnh> để xem chi tiết.` : 
+                                       `Type ${prefix}help <cmd> to see details.`;
 
                         msg += `\n\n⭔ Total Commands: ${totalCommands}\n⭔ ${helpHint}\n`;
                         msg += `\n╭─✦ ADMIN: Ry Samir 彡\n├‣ WHATSAPP\n╰‣ 0161××××××`;
 
                         try {
-                                const hh = await sendFx(message, msg);
-                                autoUnsend(message, hh);
+                                const hh = await message.reply({ body: msg });
+                                setTimeout(() => message.unsend(hh.messageID), 80000);
                         } catch (error) {
                                 console.error("Help Error:", error);
                         }
@@ -105,10 +77,10 @@ module.exports = {
                         const command = commands.get(commandName) || commands.get(aliases.get(commandName));
 
                         if (!command) {
-                                const notFound = langCode === "bn" ? `❌ | বেবি, "${commandName}" নামে কোনো কমান্ড নেই!` :
-                                                 langCode === "vi" ? `❌ | Không tìm thấy lệnh "${commandName}".` :
+                                const notFound = langCode === "bn" ? `❌ | বেবি, "${commandName}" নামে কোনো কমান্ড নেই!` : 
+                                                 langCode === "vi" ? `❌ | Không tìm thấy lệnh "${commandName}".` : 
                                                  `❌ | Command "${commandName}" not found.`;
-                                return sendFx(message, notFound);
+                                return message.reply(notFound);
                         }
 
                         const config = command.config;
@@ -123,7 +95,7 @@ module.exports = {
                         const lb = labels[langCode] || labels.en;
                         const desc = config.description?.[langCode] || config.description?.en || config.longDescription?.[langCode] || config.longDescription?.en || "No description";
                         const guideBody = config.guide?.[langCode] || config.guide?.en || "";
-
+                        
                         const usage = guideBody
                                 .replace(/{pn}/g, prefix + config.name)
                                 .replace(/{p}/g, prefix)
@@ -141,8 +113,8 @@ module.exports = {
                                          `│ ♻️ ${lb.role}: ${roleText}\n` +
                                          `╰────────────⭓`;
 
-                        const helpMessage = await sendFx(message, response);
-                        autoUnsend(message, helpMessage);
+                        const helpMessage = await message.reply(response);
+                        setTimeout(() => message.unsend(helpMessage.messageID), 80000);
                 }
         }
 };
