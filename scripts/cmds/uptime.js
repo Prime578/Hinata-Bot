@@ -1,4 +1,4 @@
-Cmd install uptime.js const os = require("os");
+const os = require("os");
 
 module.exports = {
   config: {
