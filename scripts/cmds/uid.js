@@ -1,124 +1,70 @@
-JavaScript
-
-"use strict";
-
-const { findUid } = global.utils;
-
-const regExCheckURL = /^(http|https):\/\/[^ "]+$/;
-
-const avatarEffects = [
-	"avatar_love",
-	"avatar_anger",
-	"avatar_laugh",
-	"avatar_cry"
-];
-
-// Generate random avatar effect
-const withEffect = (body) => ({
-	body: String(body),
-	effect: avatarEffects[
-		Math.floor(Math.random() * avatarEffects.length)
-	]
-});
-
-// Send message with effect, fallback to normal message
-const sendFx = async (message, body) => {
-	try {
-		return await message.reply(withEffect(body));
-	}
-	catch (e) {
-		try {
-			return await message.reply(String(body));
-		}
-		catch (e2) {
-			return null;
-		}
-	}
-};
-
 module.exports = {
-	config: {
-		name: "uid",
-		version: "1.4",
-		author: "NTKhang + Modified",
-		countDown: 5,
-		role: 0,
+  config: {
+    name: "uid",
+    aliases: ["id", "userid"],
+    version: "1.0",
+    author: "Ry Samir",
+    countDown: 3,
+    role: 0,
+    category: "utility",
+    shortDescription: { en: "Get a user's Facebook UID" },
+    guide: {
+      en: "{pn} → your UID\n{pn} @mention → mentioned user's UID\n{pn} (reply to a message) → that user's UID\n{pn} <profile link> → UID from link"
+    }
+  },
 
-		description: {
-			vi: "Xem user id facebook của người dùng",
-			en: "View Facebook user ID of users"
-		},
+  onStart: async function ({ api, event, args, message }) {
+    const { threadID, messageID, senderID, messageReply, mentions } = event;
 
-		category: "info",
+    // ---- avatar effect helper (merged) ----
+    const effects = ["avatar_love", "avatar_anger", "avatar_laugh", "avatar_cry"];
+    const send = async (body) => {
+      const effect = effects[Math.floor(Math.random() * effects.length)];
+      try {
+        await new Promise((resolve, reject) => {
+          api.sendMessage({ body, effect }, threadID, (err, info) => err ? reject(err) : resolve(info), messageID);
+        });
+      } catch (e) {
+        api.sendMessage(body, threadID, () => {}, messageID);
+      }
+    };
 
-		guide: {
-			vi:
-				"   {pn}: xem UID của bạn"
-				+ "\n   {pn} @tag: xem UID người được tag"
-				+ "\n   {pn} <profile link>: xem UID từ link profile"
-				+ "\n   Reply tin nhắn người khác kèm lệnh để xem UID",
+    try {
+      // 1) reply to a message
+      if (messageReply) {
+        return send(`🆔 UID: ${messageReply.senderID}`);
+      }
 
-			en:
-				"   {pn}: view your Facebook UID"
-				+ "\n   {pn} @tag: view tagged user's UID"
-				+ "\n   {pn} <profile link>: view UID from profile link"
-				+ "\n   Reply to someone's message with the command to view their UID"
-		}
-	},
+      // 2) mentions
+      const mentionIDs = Object.keys(mentions || {});
+      if (mentionIDs.length > 0) {
+        const list = mentionIDs
+          .map(id => `• ${(mentions[id] || "").replace("@", "")}: ${id}`)
+          .join("\n");
+        return send(`🆔 UID list:\n${list}`);
+      }
 
-	langs: {
-		vi: {
-			syntaxError:
-				"Vui lòng tag người muốn xem UID hoặc để trống để xem UID của bạn"
-		},
+      // 3) profile link
+      if (args[0] && /facebook\.com|fb\.com|fb\.me/i.test(args[0])) {
+        const link = args[0];
+        const direct = link.match(/profile\.php\?id=(\d+)/i);
+        if (direct) return send(`🆔 UID: ${direct[1]}`);
 
-		en: {
-			syntaxError:
-				"Please tag someone to view their UID or leave it blank to view your own UID"
-		}
-	},
+        let uid;
+        try {
+          if (global.utils && global.utils.findUid) uid = await global.utils.findUid(link);
+          else if (api.getUID) uid = await api.getUID(link);
+        } catch (e) {}
 
-	onStart: async function ({ message, event, args, getLang }) {
+        if (uid) return send(`🆔 UID: ${uid}`);
+        return send("❌ Couldn't find a UID from that link.");
+      }
 
-		// Reply UID
-		if (event.messageReply) {
-			return sendFx(message, event.messageReply.senderID);
-		}
-
-		// Own UID
-		if (!args[0]) {
-			return sendFx(message, event.senderID);
-		}
-
-		// Profile link UID
-		if (args[0].match(regExCheckURL)) {
-
-			let msg = "";
-
-			for (const link of args) {
-				try {
-					const uid = await findUid(link);
-					msg += `${link} => ${uid}\n`;
-				}
-				catch (e) {
-					msg += `${link} (ERROR) => ${e.message}\n`;
-				}
-			}
-
-			return sendFx(message, msg.trim());
-		}
-
-		// Tagged users UID
-		let msg = "";
-		const { mentions } = event;
-
-		for (const id in mentions) {
-			msg += `${mentions[id].replace("@", "")}: ${id}\n`;
-		}
-
-		return sendFx(
-			message,
-			msg.trim() || getLang("syntaxError")
-		);
-	}
+      // 4) default: sender
+      return send(`🆔 Your UID: ${senderID}`);
+    } catch (err) {
+      console.error("uid.js error:", err);
+      return api.sendMessage("❌ Something went wrong while fetching the UID.", threadID, () => {}, messageID);
+    }
+  }
 };
