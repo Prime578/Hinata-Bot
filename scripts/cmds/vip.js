@@ -1,104 +1,99 @@
-const { config } = global.GoatBot;
-const { writeFileSync } = require("fs-extra");
+const fs = require("fs");
+const path = require("path");
 
-// ---------- Avatar effect helpers ----------
-const avatarEffects = ["avatar_love", "avatar_anger", "avatar_laugh", "avatar_cry"];
-const withEffect = (body) => ({
-        body,
-        effect: avatarEffects[Math.floor(Math.random() * avatarEffects.length)]
-});
+const DB = path.join(__dirname, "cache", "vip.json");
 
-// ইফেক্টসহ পাঠায়; ইফেক্ট পাঠাতে fail করলেই শুধু সাধারণ মেসেজ যাবে
-const sendFx = async (message, body) => {
-        try {
-                return await message.reply(withEffect(body));
-        } catch (e) {
-                try {
-                        return await message.reply(body);
-                } catch (e2) {
-                        return null;
-                }
-        }
+const load = () => {
+  try {
+    if (!fs.existsSync(path.dirname(DB))) fs.mkdirSync(path.dirname(DB), { recursive: true });
+    if (!fs.existsSync(DB)) fs.writeFileSync(DB, "[]");
+    return JSON.parse(fs.readFileSync(DB, "utf8"));
+  } catch (e) {
+    return [];
+  }
 };
+const save = (data) => fs.writeFileSync(DB, JSON.stringify(data, null, 2));
 
 module.exports = {
-        config: {
-                name: "vip",
-                version: "1.8",
-                author: "MahMUD",
-                countDown: 5,
-                role: 2,
-                description: {
-                        bn: "VIP ইউজার যোগ, অপসারণ বা তালিকা দেখুন",
-                        en: "Add, remove, or list VIP users"
-                },
-                category: "owner",
-                guide: { bn: '{pn} add/remove/list [ID/@tag]', en: '{pn} add/remove/list [ID/@tag]' }
-        },
+  config: {
+    name: "vip",
+    version: "1.0",
+    author: "Ry Samir",
+    countDown: 3,
+    role: 3,
+    category: "owner",
+    shortDescription: { en: "Manage the VIP list" },
+    guide: {
+      en: "{pn} → check your VIP status\n{pn} list → show all VIPs\n{pn} add @user | reply | uid → add VIP (admin)\n{pn} remove @user | reply | uid → remove VIP (admin)"
+    }
+  },
 
-        langs: {
-                bn: {
-                        added: "🌟 | সফলভাবে %1 জনকে VIP রোল দেওয়া হয়েছে:\n%2",
-                        already: "\n⚠️ | %1 জন আগে থেকেই VIP ছিল:\n%2",
-                        missingAdd: "⚠️ | বেবি, VIP করতে আইডি দিন অথবা ট্যাগ করুন!",
-                        removed: "🚫 | সফলভাবে %1 জনের VIP রোল সরানো হয়েছে:\n%2",
-                        notIn: "⚠️ | %1 জন VIP তালিকায় ছিল না:\n%2",
-                        list: "🌟 | VIP ইউজার তালিকা:\n\n%1"
-                },
-                en: {
-                        added: "🌟 | Added VIP role for %1 users:\n%2",
-                        already: "\n⚠️ | %1 users already have VIP role:\n%2",
-                        missingAdd: "⚠️ | Provide ID or tag to add VIP!",
-                        removed: "🚫 | Removed VIP role for %1 users:\n%2",
-                        notIn: "⚠️ | %1 users were not in VIP list:\n%2",
-                        list: "🌟 | VIP Users List:\n\n%1"
-                }
-        },
+  onStart: async function ({ api, event, args }) {
+    const { threadID, messageID, senderID, messageReply, mentions } = event;
 
-        onStart: async function ({ message, args, usersData, event, getLang }) {
-                const action = args[0]?.toLowerCase();
-                if (!config.vipUser) config.vipUser = [];
+    // ---- avatar effect helper (merged) ----
+    const effects = ["avatar_love", "avatar_anger", "avatar_laugh", "avatar_cry"];
+    const send = async (body) => {
+      const effect = effects[Math.floor(Math.random() * effects.length)];
+      try {
+        await new Promise((resolve, reject) => {
+          api.sendMessage({ body, effect }, threadID, (err, info) => (err ? reject(err) : resolve(info)), messageID);
+        });
+      } catch (e) {
+        api.sendMessage(body, threadID, () => {}, messageID);
+      }
+    };
 
-                switch (action) {
-                        case "add": {
-                                if (args[1] || event.messageReply) {
-                                        let uids = Object.keys(event.mentions).length > 0 ? Object.keys(event.mentions) :
-                                                   event.messageReply ? [event.messageReply.senderID] : args.filter(arg => !isNaN(arg));
+    try {
+      const sub = (args[0] || "").toLowerCase();
+      const vips = load();
 
-                                        const notInIds = [], inIds = [];
-                                        for (const uid of uids) config.vipUser.includes(uid) ? inIds.push(uid) : notInIds.push(uid);
+      // admin check
+      const admins = (global.GoatBot && global.GoatBot.config && global.GoatBot.config.adminBot) || [];
+      const isAdmin = admins.map(String).includes(String(senderID));
 
-                                        config.vipUser.push(...notInIds);
-                                        const getNames = await Promise.all(uids.map(uid => usersData.getName(uid).then(name => ({ uid, name }))));
-                                        writeFileSync(global.client.dirConfig, JSON.stringify(config, null, 2));
+      // find target uid
+      const getTarget = () => {
+        if (messageReply) return String(messageReply.senderID);
+        const m = Object.keys(mentions || {});
+        if (m.length) return String(m[0]);
+        const num = args.find(a => /^\d{5,}$/.test(a));
+        return num ? String(num) : null;
+      };
 
-                                        const response = (notInIds.length > 0 ? getLang("added", notInIds.length, getNames.filter(u => notInIds.includes(u.uid)).map(({ uid, name }) => `• ${name} (${uid})`).join("\n")) : "")
-                                                + (inIds.length > 0 ? getLang("already", inIds.length, getNames.filter(u => inIds.includes(u.uid)).map(({ uid, name }) => `• ${name} (${uid})`).join("\n")) : "");
-                                        return sendFx(message, response);
-                                } else return sendFx(message, getLang("missingAdd"));
-                        }
-                        case "remove": {
-                                if (args[1] || event.messageReply) {
-                                        let uids = Object.keys(event.mentions).length > 0 ? Object.keys(event.mentions) :
-                                                   event.messageReply ? [event.messageReply.senderID] : args.filter(arg => !isNaN(arg));
+      // ---- list ----
+      if (sub === "list") {
+        if (!vips.length) return send("👑 The VIP list is empty.");
+        let names = {};
+        try { names = await api.getUserInfo(vips); } catch (e) {}
+        const lines = vips.map((id, i) => `${i + 1}. ${(names[id] && names[id].name) || "Unknown"} — ${id}`);
+        return send(`👑 VIP List (${vips.length})\n━━━━━━━━━━━━\n${lines.join("\n")}`);
+      }
 
-                                        const inIds = [], notInIds = [];
-                                        for (const uid of uids) config.vipUser.includes(uid) ? inIds.push(uid) : notInIds.push(uid);
+      // ---- add / remove ----
+      if (sub === "add" || sub === "remove" || sub === "rm") {
+        if (!isAdmin) return send("⛔ Only bot admins can manage VIPs.");
+        const target = getTarget();
+        if (!target) return send("⚠️ Mention a user, reply to their message, or give a UID.");
 
-                                        for (const uid of inIds) config.vipUser.splice(config.vipUser.indexOf(uid), 1);
-                                        const getNames = await Promise.all(uids.map(uid => usersData.getName(uid).then(name => ({ uid, name }))));
-                                        writeFileSync(global.client.dirConfig, JSON.stringify(config, null, 2));
-
-                                        const response = (inIds.length > 0 ? getLang("removed", inIds.length, getNames.filter(u => inIds.includes(u.uid)).map(({ uid, name }) => `• ${name} (${uid})`).join("\n")) : "")
-                                                + (notInIds.length > 0 ? getLang("notIn", notInIds.length, getNames.filter(u => notInIds.includes(u.uid)).map(({ uid, name }) => `• ${name} (${uid})`).join("\n")) : "");
-                                        return sendFx(message, response);
-                                } else return sendFx(message, getLang("missingAdd"));
-                        }
-                        case "list": {
-                                const getNames = await Promise.all(config.vipUser.map(uid => usersData.getName(uid).then(name => ({ uid, name }))));
-                                return sendFx(message, getLang("list", getNames.map(({ uid, name }) => `• ${name}\n  └ ID: ${uid}`).join("\n\n")));
-                        }
-                        default: return message.SyntaxError();
-                }
+        if (sub === "add") {
+          if (vips.includes(target)) return send("ℹ️ That user is already a VIP.");
+          vips.push(target);
+          save(vips);
+          return send(`✅ Added ${target} to the VIP list. 👑`);
         }
+
+        if (!vips.includes(target)) return send("ℹ️ That user isn't in the VIP list.");
+        save(vips.filter(id => id !== target));
+        return send(`🗑️ Removed ${target} from the VIP list.`);
+      }
+
+      // ---- default: status ----
+      if (vips.includes(String(senderID))) return send("👑 You are a VIP member. Enjoy the perks!");
+      return send("❌ You are not a VIP yet. Contact an admin to get VIP access.");
+    } catch (err) {
+      console.error("vip.js error:", err);
+      return api.sendMessage("❌ Something went wrong in the VIP command.", threadID, () => {}, messageID);
+    }
+  }
 };
