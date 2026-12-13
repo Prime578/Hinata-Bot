@@ -15,7 +15,7 @@ module.exports = {
     name: "fuck2",
     version: "3.2",
     author: "xalman",
-    role: 3,
+    role: 2,
     countDown: 5,
     shortDescription: "get 2 profile picture and generate NSFW fuck image using canvas",
     longDescription: "Create image",
