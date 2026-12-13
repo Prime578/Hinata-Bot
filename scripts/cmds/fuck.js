@@ -15,7 +15,7 @@ module.exports = {
     name: "fuck",
     version: "3.0",
     author: "xalman",
-    role: 3,
+    role: 2,
     countDown: 5,
     shortDescription: "fuck image effect",
     longDescription: "Create a fuck image with tagged user.",
