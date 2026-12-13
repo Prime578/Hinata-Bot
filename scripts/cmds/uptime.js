@@ -1,29 +1,9 @@
-const os = require("os");
-
-// ---------- Avatar effect helpers ----------
-const avatarEffects = ["avatar_love", "avatar_anger", "avatar_laugh", "avatar_cry"];
-const withEffect = (body) => ({
-  body,
-  effect: avatarEffects[Math.floor(Math.random() * avatarEffects.length)]
-});
-
-// ইফেক্টসহ পাঠায়; ইফেক্ট পাঠাতে fail করলেই শুধু সাধারণ মেসেজ যাবে
-const sendFx = async (message, body) => {
-  try {
-    return await message.reply(withEffect(body));
-  } catch (e) {
-    try {
-      return await message.reply(body);
-    } catch (e2) {
-      return null;
-    }
-  }
-};
+Cmd install uptime.js const os = require("os");
 
 module.exports = {
   config: {
     name: "uptime",
-    version: "2.3",
+    version: "2.2",
     author: "xnil6x",
     role: 0,
     shortDescription: "Show bot uptime info",
@@ -73,6 +53,6 @@ module.exports = {
 ║ 👑 𝗗𝗲𝘃𝗲𝗹𝗼𝗽𝗲𝗿     : Ry Samir
 ╚${line}╝`;
 
-    return sendFx(message, box);
+    message.reply(box);
   }
 };
