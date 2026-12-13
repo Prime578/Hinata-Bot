@@ -1,4 +1,4 @@
-!cmd install Noprefix.js const fs = require("fs-extra");
+const fs = require("fs-extra");
 const path = require("path");
 
 const DB = path.join(__dirname, "cache", "noprefix_ry.json");
