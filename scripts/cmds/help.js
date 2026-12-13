@@ -1,21 +1,23 @@
 const { getPrefix } = global.utils;
 const { commands, aliases } = global.GoatBot;
 
+const VIDEO_URL = "https://files.catbox.moe/9hs8v3.mp4";
+
 module.exports = {
         config: {
                 name: "help",
-                version: "1.7",
+                version: "1.8",
                 author: "MahMUD",
                 countDown: 5,
                 role: 0,
                 shortDescription: {
                         en: "View command usage and list all commands",
-                        bn: "কমান্ড ব্যবহারের নিয়ম এবং তালিকা দেখুন",
+                        bn: "কমান্ড ব্যবহারের নিয়ম এবং তালিকা দেখুন",
                         vi: "Xem cách sử dụng và danh sách lệnh"
                 },
                 longDescription: {
                         en: "View command usage and list all commands directly",
-                        bn: "কমান্ড ব্যবহারের নিয়ম এবং তালিকা দেখুন",
+                        bn: "কমান্ড ব্যবহারের নিয়ম এবং তালিকা দেখুন",
                         vi: "Xem cách sử dụng và danh sách lệnh"
                 },
                 category: "info",
@@ -66,7 +68,17 @@ module.exports = {
                         msg += `\n╭─✦ ADMIN: Ry Samir 彡\n├‣ WHATSAPP\n╰‣ 0161××××××`;
 
                         try {
-                                const hh = await message.reply({ body: msg });
+                                let attachment;
+                                try {
+                                        attachment = await global.utils.getStreamFromURL(VIDEO_URL);
+                                } catch (e) {
+                                        console.error("Help video error:", e);
+                                }
+
+                                const hh = await message.reply({
+                                        body: msg,
+                                        ...(attachment && { attachment })
+                                });
                                 setTimeout(() => message.unsend(hh.messageID), 80000);
                         } catch (error) {
                                 console.error("Help Error:", error);
