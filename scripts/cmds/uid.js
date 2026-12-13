@@ -2,7 +2,7 @@ module.exports = {
   config: {
     name: "uid",
     aliases: ["id", "userid"],
-    version: "1.0",
+    version: "1.1",
     author: "Ry Samir",
     countDown: 3,
     role: 0,
@@ -14,25 +14,12 @@ module.exports = {
   },
 
   onStart: async function ({ api, event, args, message }) {
-    const { threadID, messageID, senderID, messageReply, mentions } = event;
-
-    // ---- avatar effect helper (merged) ----
-    const effects = ["avatar_love", "avatar_anger", "avatar_laugh", "avatar_cry"];
-    const send = async (body) => {
-      const effect = effects[Math.floor(Math.random() * effects.length)];
-      try {
-        await new Promise((resolve, reject) => {
-          api.sendMessage({ body, effect }, threadID, (err, info) => err ? reject(err) : resolve(info), messageID);
-        });
-      } catch (e) {
-        api.sendMessage(body, threadID, () => {}, messageID);
-      }
-    };
+    const { senderID, messageReply, mentions } = event;
 
     try {
       // 1) reply to a message
       if (messageReply) {
-        return send(`🆔 UID: ${messageReply.senderID}`);
+        return message.reply(`🆔 UID: ${messageReply.senderID}`);
       }
 
       // 2) mentions
@@ -41,14 +28,14 @@ module.exports = {
         const list = mentionIDs
           .map(id => `• ${(mentions[id] || "").replace("@", "")}: ${id}`)
           .join("\n");
-        return send(`🆔 UID list:\n${list}`);
+        return message.reply(`🆔 UID list:\n${list}`);
       }
 
       // 3) profile link
       if (args[0] && /facebook\.com|fb\.com|fb\.me/i.test(args[0])) {
         const link = args[0];
         const direct = link.match(/profile\.php\?id=(\d+)/i);
-        if (direct) return send(`🆔 UID: ${direct[1]}`);
+        if (direct) return message.reply(`🆔 UID: ${direct[1]}`);
 
         let uid;
         try {
@@ -56,15 +43,9 @@ module.exports = {
           else if (api.getUID) uid = await api.getUID(link);
         } catch (e) {}
 
-        if (uid) return send(`🆔 UID: ${uid}`);
-        return send("❌ Couldn't find a UID from that link.");
+        if (uid) return message.reply(`🆔 UID: ${uid}`);
+        return message.reply("❌ Couldn't find a UID from that link.");
       }
 
       // 4) default: sender
-      return send(`🆔 Your UID: ${senderID}`);
-    } catch (err) {
-      console.error("uid.js error:", err);
-      return api.sendMessage("❌ Something went wrong while fetching the UID.", threadID, () => {}, messageID);
-    }
-  }
-};
+      return message.
