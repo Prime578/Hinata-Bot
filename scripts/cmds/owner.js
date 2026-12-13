@@ -37,7 +37,7 @@ module.exports = {
     const relationship = "Single";
 
     const videoLinks = [
-      "https://files.catbox.moe/ynm14f.mp4"
+      "https://files.catbox.moe/1fhw5z.mp4"
     ];
 
     const videoLink = videoLinks[Math.floor(Math.random() * videoLinks.length)];
@@ -92,4 +92,4 @@ if (
   Buffer.from(NX_ORIGIN).toString("utf8")
 ) {
   throw new Error("Command integrity check failed");
-            }
+        }
