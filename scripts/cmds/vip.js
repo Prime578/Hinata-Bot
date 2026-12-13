@@ -20,7 +20,7 @@ module.exports = {
     version: "1.1",
     author: "Ry Samir",
     countDown: 3,
-    role: 0,
+    role: 2,
     category: "owner",
     shortDescription: { en: "Manage the VIP list" },
     guide: {
