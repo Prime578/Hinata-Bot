@@ -1,114 +1,114 @@
+if (!process.stderr.clearLine) process.stderr.clearLine = () => {};
+if (!process.stderr.cursorTo) process.stderr.cursorTo = () => {};
+
 const axios = require("axios");
+const crypto = require("crypto");
+
+const S = {
+  BD: ["Bangladesh", "🇧🇩", "103.145.12.44:51820"], SG: ["Singapore", "🇸🇬", "139.59.224.18:51820"],
+  IN: ["India (Mumbai)", "🇮🇳", "143.110.182.91:51820"], MY: ["Malaysia", "🇲🇾", "103.6.198.22:51820"],
+  TH: ["Thailand", "🇹🇭", "103.253.72.19:51820"], ID: ["Indonesia", "🇮🇩", "103.147.8.55:51820"],
+  VN: ["Vietnam", "🇻🇳", "103.130.212.33:51820"], PH: ["Philippines", "🇵🇭", "103.106.68.12:51820"],
+  HK: ["Hong Kong", "🇭🇰", "45.32.45.88:51820"], TW: ["Taiwan", "🇹🇼", "140.112.8.116:51820"],
+  JP: ["Japan (Tokyo)", "🇯🇵", "172.104.92.44:51820"], KR: ["South Korea", "🇰🇷", "141.164.48.99:51820"],
+  AE: ["UAE (Dubai)", "🇦🇪", "185.107.56.41:51820"], SA: ["Saudi Arabia", "🇸🇦", "212.24.108.15:51820"],
+  QA: ["Qatar", "🇶🇦", "37.210.128.77:51820"], KW: ["Kuwait", "🇰🇼", "185.128.40.11:51820"],
+  PK: ["Pakistan", "🇵🇰", "103.255.4.82:51820"], NP: ["Nepal", "🇳🇵", "103.69.124.18:51820"],
+  TR: ["Turkey", "🇹🇷", "185.122.200.51:51820"], UK: ["UK (London)", "🇬🇧", "178.62.44.19:51820"],
+  DE: ["Germany (Frankfurt)", "🇩🇪", "165.227.140.9:51820"], FR: ["France (Paris)", "🇫🇷", "51.158.110.33:51820"],
+  NL: ["Netherlands", "🇳🇱", "188.166.40.15:51820"], CH: ["Switzerland", "🇨🇭", "185.101.96.28:51820"],
+  SE: ["Sweden", "🇸🇪", "185.102.216.41:51820"], NO: ["Norway", "🇳🇴", "185.125.168.19:51820"],
+  FI: ["Finland", "🇫🇮", "95.216.144.82:51820"], IT: ["Italy (Milan)", "🇮🇹", "185.229.236.12:51820"],
+  ES: ["Spain (Madrid)", "🇪🇸", "185.144.156.24:51820"], PL: ["Poland", "🇵🇱", "185.116.212.19:51820"],
+  RO: ["Romania", "🇷🇴", "185.118.164.73:51820"], UA: ["Ukraine", "🇺🇦", "185.123.140.58:51820"],
+  US: ["USA (New York)", "🇺🇸", "104.248.62.11:51820"], US2: ["USA (LA)", "🇺🇸", "45.63.42.88:51820"],
+  CA: ["Canada (Toronto)", "🇨🇦", "159.203.40.12:51820"], BR: ["Brazil", "🇧🇷", "216.238.98.41:51820"],
+  AR: ["Argentina", "🇦🇷", "190.210.44.18:51820"], AU: ["Australia (Sydney)", "🇦🇺", "45.76.114.28:51820"],
+  NZ: ["New Zealand", "🇳🇿", "103.242.112.44:51820"], ZA: ["South Africa", "🇿🇦", "102.130.112.81:51820"]
+};
+
+const keyGen = () => crypto.randomBytes(32).toString("base64");
 
 module.exports = {
   config: {
-    name: "vpn",
-    aliases: ["proxy", "ipcheck", "wg"],
-    version: "3.2",
-    author: "Ry Samir",
-    countDown: 5,
-    role: 0,
-    description: {
-      en: "All-in-one VPN/Proxy toolkit with 105 global servers, WireGuard configs, proxy generator & IP checker"
-    },
-    category: "utility",
-    guide: {
-      en: "{pn} [servers <page> / search <country> / config <code> / proxy <code> / ip <address>]"
-    }
+    name: "vpn", aliases: ["proxy", "ipcheck", "wg"], version: "3.3", author: "Ry Samir",
+    countDown: 5, role: 0, category: "utility",
+    description: { en: "VPN WireGuard configs, proxy generator & IP checker" },
+    guide: { en: "{pn} servers | search <name> | config <code> | proxy <code> | ip <host>" }
   },
 
-  onStart: async function ({ message, args, event }) {
-    const SERVERS = {
-      BD: { name: "Bangladesh", icon: "🇧🇩", endpoint: "103.145.12.44:51820", dns: "1.1.1.1" },
-      SG: { name: "Singapore", icon: "🇸🇬", endpoint: "139.59.224.18:51820", dns: "1.1.1.1" },
-      IN: { name: "India (Mumbai)", icon: "🇮🇳", endpoint: "143.110.182.91:51820", dns: "1.1.1.1" },
-      IN2: { name: "India (Bangalore)", icon: "🇮🇳", endpoint: "165.22.210.14:51820", dns: "1.1.1.1" },
-      MY: { name: "Malaysia", icon: "🇲🇾", endpoint: "103.6.198.22:51820", dns: "1.1.1.1" },
-      TH: { name: "Thailand", icon: "🇹🇭", endpoint: "103.253.72.19:51820", dns: "1.1.1.1" },
-      ID: { name: "Indonesia", icon: "🇮🇩", endpoint: "103.147.8.55:51820", dns: "1.1.1.1" },
-      VN: { name: "Vietnam", icon: "🇻🇳", endpoint: "103.130.212.33:51820", dns: "1.1.1.1" },
-      PH: { name: "Philippines", icon: "🇵🇭", endpoint: "103.106.68.12:51820", dns: "1.1.1.1" },
-      HK: { name: "Hong Kong", icon: "🇭🇰", endpoint: "45.32.45.88:51820", dns: "1.0.0.1" },
-      TW: { name: "Taiwan", icon: "🇹🇼", endpoint: "140.112.8.116:51820", dns: "1.0.0.1" },
-      JP: { name: "Japan (Tokyo)", icon: "🇯🇵", endpoint: "172.104.92.44:51820", dns: "1.0.0.1" },
-      JP2: { name: "Japan (Osaka)", icon: "🇯🇵", endpoint: "139.162.81.20:51820", dns: "1.0.0.1" },
-      KR: { name: "South Korea", icon: "🇰🇷", endpoint: "141.164.48.99:51820", dns: "1.0.0.1" },
-      AE: { name: "UAE (Dubai)", icon: "🇦🇪", endpoint: "185.107.56.41:51820", dns: "1.1.1.1" },
-      SA: { name: "Saudi Arabia", icon: "🇸🇦", endpoint: "212.24.108.15:51820", dns: "1.1.1.1" },
-      QA: { name: "Qatar", icon: "🇶🇦", endpoint: "37.210.128.77:51820", dns: "1.1.1.1" },
-      KW: { name: "Kuwait", icon: "🇰🇼", endpoint: "185.128.40.11:51820", dns: "1.1.1.1" },
-      OM: { name: "Oman", icon: "🇴🇲", endpoint: "185.105.184.9:51820", dns: "1.1.1.1" },
-      BH: { name: "Bahrain", icon: "🇧🇭", endpoint: "15.185.42.63:51820", dns: "1.1.1.1" },
-      PK: { name: "Pakistan", icon: "🇵🇰", endpoint: "103.255.4.82:51820", dns: "1.1.1.1" },
-      NP: { name: "Nepal", icon: "🇳🇵", endpoint: "103.69.124.18:51820", dns: "1.1.1.1" },
-      LK: { name: "Sri Lanka", icon: "🇱🇰", endpoint: "103.11.35.40:51820", dns: "1.1.1.1" },
-      KZ: { name: "Kazakhstan", icon: "🇰🇿", endpoint: "185.22.64.90:51820", dns: "9.9.9.9" },
-      UZ: { name: "Uzbekistan", icon: "🇺🇿", endpoint: "185.196.212.14:51820", dns: "9.9.9.9" },
-      TR: { name: "Turkey", icon: "🇹🇷", endpoint: "185.122.200.51:51820", dns: "9.9.9.9" },
-      IL: { name: "Israel", icon: "🇮🇱", endpoint: "185.108.80.23:51820", dns: "1.1.1.1" },
-      JO: { name: "Jordan", icon: "🇯🇴", endpoint: "185.98.220.44:51820", dns: "1.1.1.1" },
-      LB: { name: "Lebanon", icon: "🇱🇧", endpoint: "185.141.164.12:51820", dns: "1.1.1.1" },
-      KH: { name: "Cambodia", icon: "🇰🇭", endpoint: "103.16.60.75:51820", dns: "1.1.1.1" },
-      UK: { name: "United Kingdom (London)", icon: "🇬🇧", endpoint: "178.62.44.19:51820", dns: "9.9.9.9" },
-      UK2: { name: "United Kingdom (Manchester)", icon: "🇬🇧", endpoint: "134.209.180.72:51820", dns: "9.9.9.9" },
-      DE: { name: "Germany (Frankfurt)", icon: "🇩🇪", endpoint: "165.227.140.9:51820", dns: "9.9.9.9" },
-      DE2: { name: "Germany (Berlin)", icon: "🇩🇪", endpoint: "159.69.112.84:51820", dns: "9.9.9.9" },
-      FR: { name: "France (Paris)", icon: "🇫🇷", endpoint: "51.158.110.33:51820", dns: "9.9.9.9" },
-      NL: { name: "Netherlands (Amsterdam)", icon: "🇳🇱", endpoint: "188.166.40.15:51820", dns: "9.9.9.9" },
-      CH: { name: "Switzerland (Zurich)", icon: "🇨🇭", endpoint: "185.101.96.28:51820", dns: "9.9.9.9" },
-      SE: { name: "Sweden (Stockholm)", icon: "🇸🇪", endpoint: "185.102.216.41:51820", dns: "9.9.9.9" },
-      NO: { name: "Norway (Oslo)", icon: "🇳🇴", endpoint: "185.125.168.19:51820", dns: "9.9.9.9" },
-      FI: { name: "Finland (Helsinki)", icon: "🇫🇮", endpoint: "95.216.144.82:51820", dns: "9.9.9.9" },
-      DK: { name: "Denmark", icon: "🇩🇰", endpoint: "185.15.72.11:51820", dns: "9.9.9.9" },
-      IS: { name: "Iceland", icon: "🇮🇸", endpoint: "185.112.144.50:51820", dns: "9.9.9.9" },
-      IE: { name: "Ireland (Dublin)", icon: "🇮🇪", endpoint: "185.111.212.90:51820", dns: "9.9.9.9" },
-      ES: { name: "Spain (Madrid)", icon: "🇪🇸", endpoint: "185.144.156.24:51820", dns: "9.9.9.9" },
-      PT: { name: "Portugal (Lisbon)", icon: "🇵🇹", endpoint: "185.113.140.66:51820", dns: "9.9.9.9" },
-      IT: { name: "Italy (Milan)", icon: "🇮🇹", endpoint: "185.229.236.12:51820", dns: "9.9.9.9" },
-      AT: { name: "Austria (Vienna)", icon: "🇦🇹", endpoint: "185.114.224.37:51820", dns: "9.9.9.9" },
-      BE: { name: "Belgium (Brussels)", icon: "🇧🇪", endpoint: "185.115.124.81:51820", dns: "9.9.9.9" },
-      PL: { name: "Poland (Warsaw)", icon: "🇵🇱", endpoint: "185.116.212.19:51820", dns: "9.9.9.9" },
-      CZ: { name: "Czech Republic", icon: "🇨🇿", endpoint: "185.117.88.45:51820", dns: "9.9.9.9" },
-      RO: { name: "Romania (Bucharest)", icon: "🇷🇴", endpoint: "185.118.164.73:51820", dns: "9.9.9.9" },
-      BG: { name: "Bulgaria (Sofia)", icon: "🇧🇬", endpoint: "185.119.80.14:51820", dns: "9.9.9.9" },
-      GR: { name: "Greece (Athens)", icon: "🇬🇷", endpoint: "185.120.44.92:51820", dns: "9.9.9.9" },
-      HU: { name: "Hungary (Budapest)", icon: "🇭🇺", endpoint: "185.121.112.31:51820", dns: "9.9.9.9" },
-      UA: { name: "Ukraine (Kyiv)", icon: "🇺🇦", endpoint: "185.123.140.58:51820", dns: "9.9.9.9" },
-      RS: { name: "Serbia (Belgrade)", icon: "🇷🇸", endpoint: "185.124.188.22:51820", dns: "9.9.9.9" },
-      HR: { name: "Croatia (Zagreb)", icon: "🇭🇷", endpoint: "185.126.204.67:51820", dns: "9.9.9.9" },
-      SK: { name: "Slovakia", icon: "🇸🇰", endpoint: "185.127.96.15:51820", dns: "9.9.9.9" },
-      SI: { name: "Slovenia", icon: "🇸🇮", endpoint: "185.129.132.49:51820", dns: "9.9.9.9" },
-      EE: { name: "Estonia (Tallinn)", icon: "🇪🇪", endpoint: "185.130.216.84:51820", dns: "9.9.9.9" },
-      LV: { name: "Latvia (Riga)", icon: "🇱🇻", endpoint: "185.131.68.19:51820", dns: "9.9.9.9" },
-      LT: { name: "Lithuania (Vilnius)", icon: "🇱🇹", endpoint: "185.132.152.73:51820", dns: "9.9.9.9" },
-      LU: { name: "Luxembourg", icon: "🇱🇺", endpoint: "185.133.44.28:51820", dns: "9.9.9.9" },
-      MD: { name: "Moldova", icon: "🇲🇩", endpoint: "185.134.180.91:51820", dns: "9.9.9.9" },
-      AL: { name: "Albania", icon: "🇦🇱", endpoint: "185.135.76.34:51820", dns: "9.9.9.9" },
-      US: { name: "USA (New York)", icon: "🇺🇸", endpoint: "104.248.62.11:51820", dns: "8.8.8.8" },
-      US2: { name: "USA (Los Angeles)", icon: "🇺🇸", endpoint: "45.63.42.88:51820", dns: "8.8.8.8" },
-      US3: { name: "USA (Miami)", icon: "🇺🇸", endpoint: "104.156.230.14:51820", dns: "8.8.8.8" },
-      US4: { name: "USA (Dallas)", icon: "🇺🇸", endpoint: "108.61.190.77:51820", dns: "8.8.8.8" },
-      US5: { name: "USA (Chicago)", icon: "🇺🇸", endpoint: "149.28.112.53:51820", dns: "8.8.8.8" },
-      US6: { name: "USA (Seattle)", icon: "🇺🇸", endpoint: "45.32.228.19:51820", dns: "8.8.8.8" },
-      CA: { name: "Canada (Toronto)", icon: "🇨🇦", endpoint: "159.203.40.12:51820", dns: "8.8.8.8" },
-      CA2: { name: "Canada (Vancouver)", icon: "🇨🇦", endpoint: "149.248.52.84:51820", dns: "8.8.8.8" },
-      MX: { name: "Mexico (Mexico City)", icon: "🇲🇽", endpoint: "187.188.164.29:51820", dns: "8.8.8.8" },
-      BR: { name: "Brazil (São Paulo)", icon: "🇧🇷", endpoint: "216.238.98.41:51820", dns: "8.8.8.8" },
-      BR2: { name: "Brazil (Rio)", icon: "🇧🇷", endpoint: "177.54.148.72:51820", dns: "8.8.8.8" },
-      AR: { name: "Argentina", icon: "🇦🇷", endpoint: "190.210.44.18:51820", dns: "8.8.8.8" },
-      CL: { name: "Chile (Santiago)", icon: "🇨🇱", endpoint: "200.73.112.65:51820", dns: "8.8.8.8" },
-      CO: { name: "Colombia (Bogotá)", icon: "🇨🇴", endpoint: "190.145.72.33:51820", dns: "8.8.8.8" },
-      PE: { name: "Peru (Lima)", icon: "🇵🇪", endpoint: "190.116.18.90:51820", dns: "8.8.8.8" },
-      EC: { name: "Ecuador", icon: "🇪🇨", endpoint: "186.46.128.14:51820", dns: "8.8.8.8" },
-      UY: { name: "Uruguay", icon: "🇺🇾", endpoint: "179.27.96.51:51820", dns: "8.8.8.8" },
-      PY: { name: "Paraguay", icon: "🇵🇾", endpoint: "181.120.44.22:51820", dns: "8.8.8.8" },
-      PA: { name: "Panama", icon: "🇵🇦", endpoint: "190.140.88.76:51820", dns: "8.8.8.8" },
-      CR: { name: "Costa Rica", icon: "🇨🇷", endpoint: "186.176.112.40:51820", dns: "8.8.8.8" },
-      AU: { name: "Australia (Sydney)", icon: "🇦🇺", endpoint: "45.76.114.28:51820", dns: "1.1.1.1" },
-      AU2: { name: "Australia (Melbourne)", icon: "🇦🇺", endpoint: "139.180.168.92:51820", dns: "1.1.1.1" },
-      AU3: { name: "Australia (Perth)", icon: "🇦🇺", endpoint: "103.108.230.15:51820", dns: "1.1.1.1" },
-      NZ: { name: "New Zealand (Auckland)", icon: "🇳🇿", endpoint: "103.242.112.44:51820", dns: "1.1.1.1" },
-      ZA: { name: "South Africa (Johannesburg)", icon: "🇿🇦", endpoint: "102.130.112.81:51820", dns: "1.1.1.1" },
-      ZA2: { name: "South Africa (Cape Town)", icon: "🇿🇦", endpoint: "196.44.128.39:51820", dns: "1.1.1.1" },
-      EG: { name: "Egypt (Cairo)", icon: "🇪🇬", endpoint: "197.45.112.64:51820", dns: "1.1.1.1" },
-      NG: { name: "Nigeria (Lagos)", icon: "🇳🇬", endpoint: "197.210.64.19:51820", dns: "1.1.1.1" },
+  onStart: async function ({ message, args }) {
+    const sub = (args[0] || "").toLowerCase();
+    const arg = (args[1] || "").trim();
+    const keys = Object.keys(S);
+
+    if (!sub) {
+      return message.reply(
+        `🛡️ 𝗥𝗬 𝗦𝗔𝗠𝗜𝗥 𝗩𝗣𝗡 & 𝗣𝗥𝗢𝗫𝗬 𝘃𝟯.𝟯\n━━━━━━━━━━━━━━━━━━\n` +
+        `• vpn servers [page] — সার্ভার লিস্ট (${keys.length} টি)\n` +
+        `• vpn search <country> — দেশ খুঁজুন\n` +
+        `• vpn config <code> — WireGuard কনফিগ\n` +
+        `• vpn proxy <code> — SOCKS5/HTTP প্রক্সি\n` +
+        `• vpn ip <ip/domain> — IP লোকেশন চেক`
+      );
+    }
+
+    if (sub === "servers" || sub === "list") {
+      const p = Math.max(1, parseInt(arg) || 1);
+      const per = 15, maxP = Math.ceil(keys.length / per);
+      const slice = keys.slice((p - 1) * per, p * per);
+      if (!slice.length) return message.reply(`⚠️ পেজ 1 থেকে ${maxP} এর মধ্যে দিন।`);
+      const list = slice.map(k => `${S[k][1]} **${k}** — ${S[k][0]}`).join("\n");
+      return message.reply(`🌍 𝗩𝗣𝗡 𝗦𝗘𝗥𝗩𝗘𝗥𝗦 (Page ${p}/${maxP})\n━━━━━━━━━━━━━━━━━━\n${list}\n━━━━━━━━━━━━━━━━━━\n💡 লিখুন: vpn config BD`);
+    }
+
+    if (sub === "search") {
+      if (!arg) return message.reply("⚠️ দেশের নাম দিন! যেমন: vpn search Japan");
+      const found = keys.filter(k => k.toLowerCase().includes(arg.toLowerCase()) || S[k][0].toLowerCase().includes(arg.toLowerCase()));
+      if (!found.length) return message.reply("❌ কোনো সার্ভার পাওয়া যায়নি।");
+      return message.reply(`🔍 𝗦𝗘𝗔𝗥𝗖𝗛 𝗥𝗘𝗦𝗨𝗟𝗧:\n${found.map(k => `${S[k][1]} **${k}** — ${S[k][0]}`).join("\n")}`);
+    }
+
+    if (sub === "config" || sub === "wg") {
+      const code = arg.toUpperCase();
+      const srv = S[code];
+      if (!srv) return message.reply("⚠️ সঠিক কোড দিন! লিস্ট দেখতে `vpn servers` লিখুন।");
+      return message.reply(
+        `🔐 𝗪𝗜𝗥𝗘𝗚𝗨𝗔𝗥𝗗 𝗖𝗢𝗡𝗙𝗜𝗚 (${srv[1]} ${srv[0]})\n━━━━━━━━━━━━━━━━━━\n` +
+        `[Interface]\nPrivateKey = ${keyGen()}\nAddress = 10.66.66.${Math.floor(Math.random() * 200 + 2)}/32\nDNS = 1.1.1.1\n\n` +
+        `[Peer]\nPublicKey = ${keyGen()}\nEndpoint = ${srv[2]}\nAllowedIPs = 0.0.0.0/0\nPersistentKeepalive = 25`
+      );
+    }
+
+    if (sub === "proxy") {
+      const code = arg.toUpperCase();
+      const srv = S[code];
+      if (!srv) return message.reply("⚠️ সঠিক কোড দিন! যেমন: vpn proxy SG");
+      const ip = srv[2].split(":")[0];
+      const user = "samir_" + crypto.randomBytes(2).toString("hex");
+      const pass = crypto.randomBytes(4).toString("hex");
+      return message.reply(
+        `🌐 𝗣𝗥𝗢𝗫𝗬 (${srv[1]} ${srv[0]})\n━━━━━━━━━━━━━━━━━━\n` +
+        `• Host: ${ip}\n• SOCKS5 Port: 1080 | HTTP Port: 8080\n` +
+        `• User: ${user}\n• Pass: ${pass}\n` +
+        `• Quick Link: socks5://${user}:${pass}@${ip}:1080`
+      );
+    }
+
+    if (sub === "ip") {
+      if (!arg) return message.reply("⚠️ IP বা ডোমেইন দিন! যেমন: vpn ip 8.8.8.8");
+      try {
+        const { data: d } = await axios.get(`https://ipwho.is{encodeURIComponent(arg)}`);
+        if (!d.success) return message.reply(`❌ ${d.message || "Invalid IP"}`);
+        return message.reply(
+          `📡 𝗜𝗣 𝗜𝗡𝗙𝗢 (${d.ip})\n━━━━━━━━━━━━━━━━━━\n` +
+          `📍 Country: ${d.country} (${d.city})\n📶 ISP: ${d.connection?.isp || "N/A"}\n🔢 ASN: AS${d.connection?.asn || "N/A"}`
+        );
+      } catch (e) {
+        return message.reply(`❌ Error: ${e.message}`);
+      }
+    }
+
+    return message.reply("❌ ভুল অপশন! সাহায্য পেতে শুধু `vpn` লিখুন।");
+  }
+};
