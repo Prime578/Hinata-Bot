@@ -18,7 +18,7 @@ function formatUptime(seconds) {
 module.exports = {
   config: {
     name: "owner",
-    aliases: ["dev", "prodev", "prodeveloper", "rysamir", "admininfo"],
+    aliases: ["dev", "prodev", "Owner", "admininfo"],
     version: "3.4",
     author: "👑Ry Samir",
     countDown: 5,
