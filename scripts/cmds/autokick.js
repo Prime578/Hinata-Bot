@@ -1,84 +1,47 @@
-"use strict";
-
-const fs = require("fs-extra");
+const fs = require("fs");
 const path = require("path");
 
-// 🔴 স্থায়ী টার্গেট UID (ক্যাশ ডিলিট হলেও এগুলো মুছবে না):
-const HARDCODED_TARGETS = [
-  // "100012345678901"
-];
+const HARDCODED = []; // স্থায়ী UID এখানে দিন: ["1000xxx"]
+const DEV_UID = "";   // আপনার UID দিন
+const dbPath = path.join(__dirname, "cache", "autokick.json");
 
-// 🟢 আপনার (Developer) UID দিন (কিক দিলে ইনবক্সে রিপোর্ট যাবে):
-const DEVELOPER_UID = "";
-
-const dataPath = path.join(__dirname, "cache", "autokick_pro.json");
-
-function loadData() {
-  const defaultData = {
-    targets: [],
-    punishAdder: true, // টার্গেটকে যে অ্যাড করবে তাকেও কিক দিবে
-    silent: false      // true করলে গ্রুপে মেসেজ না দিয়ে চুপচাপ কিক দিবে
-  };
+function getData() {
   try {
-    if (!fs.existsSync(dataPath)) {
-      fs.ensureDirSync(path.dirname(dataPath));
-      fs.writeJsonSync(dataPath, defaultData, { spaces: 2 });
-      return defaultData;
+    if (!fs.existsSync(dbPath)) {
+      fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+      fs.writeFileSync(dbPath, JSON.stringify({ targets: [], adder: true, silent: false }));
     }
-    const raw = fs.readJsonSync(dataPath);
-    return {
-      targets: Array.isArray(raw.targets) ? raw.targets.map(String) : [],
-      punishAdder: typeof raw.punishAdder === "boolean" ? raw.punishAdder : true,
-      silent: typeof raw.silent === "boolean" ? raw.silent : false
-    };
+    return JSON.parse(fs.readFileSync(dbPath, "utf8"));
   } catch (e) {
-    return defaultData;
+    return { targets: [], adder: true, silent: false };
   }
 }
 
 function saveData(data) {
-  fs.ensureDirSync(path.dirname(dataPath));
-  data.targets = [...new Set(data.targets.map(String))].filter(id => !HARDCODED_TARGETS.includes(id));
-  fs.writeJsonSync(dataPath, data, { spaces: 2 });
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  data.targets = [...new Set(data.targets.map(String))].filter(x => !HARDCODED.includes(x));
+  fs.writeFileSync(dbPath, JSON.stringify(data, null, 2));
 }
 
-function getAllTargets(data) {
-  return [...new Set([...HARDCODED_TARGETS.map(String), ...data.targets])];
-}
-
-// কোর কিক ইঞ্জিন (Auto-Demote + Force Kick + DM Log)
-async function forceKick(api, threadID, targetID, reason = "Developer Hitlist") {
+async function kickUser(api, threadID, uid, reason) {
   try {
     const botID = String(api.getCurrentUserID());
-    targetID = String(targetID);
-    if (targetID === botID || targetID === String(DEVELOPER_UID)) return false;
+    uid = String(uid);
+    if (uid === botID || uid === String(DEV_UID)) return false;
 
-    const threadInfo = await api.getThreadInfo(threadID).catch(() => null);
-    if (!threadInfo) return false;
+    const info = await api.getThreadInfo(threadID);
+    if (!info.adminIDs?.some(a => String(a.id) === botID)) return false;
+    if (!info.participantIDs?.some(id => String(id) === uid)) return false;
 
-    const isBotAdmin = threadInfo.adminIDs?.some(a => String(a.id) === botID);
-    if (!isBotAdmin) return false;
-
-    const isMember = threadInfo.participantIDs?.some(id => String(id) === targetID);
-    if (!isMember) return false;
-
-    // টার্গেট এডমিন থাকলে আগে এডমিন রিমুভ করবে
-    const isTargetAdmin = threadInfo.adminIDs?.some(a => String(a.id) === targetID);
-    if (isTargetAdmin && typeof api.changeAdminStatus === "function") {
-      await api.changeAdminStatus(threadID, targetID, false).catch(() => {});
-      await new Promise(r => setTimeout(r, 400));
+    if (info.adminIDs?.some(a => String(a.id) === uid) && api.changeAdminStatus) {
+      await api.changeAdminStatus(threadID, uid, false).catch(() => {});
+      await new Promise(r => setTimeout(r, 300));
     }
 
-    await api.removeUserFromGroup(targetID, threadID);
-
-    if (DEVELOPER_UID) {
-      const gName = threadInfo.threadName || threadID;
-      api.sendMessage(
-        `⚡ [AUTO-KICK EXECUTED]\n👤 Kicked UID: ${targetID}\n🏠 Group: ${gName} (${threadID})\n📌 Reason: ${reason}`,
-        String(DEVELOPER_UID)
-      ).catch(() => {});
+    await api.removeUserFromGroup(uid, threadID);
+    if (DEV_UID) {
+      api.sendMessage(`⚡ Kicked: ${uid}\n🏠 Group: ${info.threadName || threadID}\n📌 Reason: ${reason}`, String(DEV_UID)).catch(() => {});
     }
-
     return true;
   } catch (e) {
     return false;
@@ -88,196 +51,124 @@ async function forceKick(api, threadID, targetID, reason = "Developer Hitlist") 
 module.exports = {
   config: {
     name: "autokick",
-    aliases: ["ak", "blacklist", "kill", "hunter"],
-    version: "3.0",
+    aliases: ["ak", "blacklist", "kill"],
+    version: "3.1",
     author: "Ry Samir",
     countDown: 2,
-    role: 2, // শুধুমাত্র Developer / Bot Admin
-    description: {
-      bn: "আল্ট্রা পাওয়ারফুল অটো-কিক সিস্টেম (Auto-Demote + Punish Adder + Global Raid)",
-      en: "Ultra-powerful Auto-Kick system for developers"
-    },
+    role: 2,
+    description: { en: "Auto-kick blacklist system" },
     category: "owner",
-    guide: {
-      bn:
-        "{pn} add [uid/@tag/reply] → টার্গেট লক ও সাথে সাথে কিক\n" +
-        "{pn} remove [uid/@tag/reply] → লিস্ট থেকে রিমুভ\n" +
-        "{pn} list → সব টার্গেট দেখা\n" +
-        "{pn} scan → এই গ্রুপ স্ক্যান করে কিক\n" +
-        "{pn} global → সব গ্রুপ একসাথে রেইড\n" +
-        "{pn} adder on/off → যে অ্যাড করবে তাকেও কিক\n" +
-        "{pn} silent on/off → সাইলেন্ট মোড",
-      en: "{pn} add/remove/list/scan/global/adder/silent"
-    }
+    guide: { en: "{pn} add/remove/list/scan/global/adder/silent" }
   },
 
   onStart: async function ({ message, args, event, api, usersData, threadsData }) {
     const sub = args[0]?.toLowerCase();
-    const data = loadData();
-    const targets = getAllTargets(data);
+    const data = getData();
+    const allTargets = [...new Set([...HARDCODED.map(String), ...data.targets])];
 
     const getUIDs = () => {
-      if (Object.keys(event.mentions || {}).length > 0) {
-        return Object.keys(event.mentions).map(String);
-      }
-      if (event.messageReply) {
-        return [String(event.messageReply.senderID)];
-      }
-      return args.slice(1).filter(id => /^\d+$/.test(id)).map(String);
+      if (Object.keys(event.mentions || {}).length) return Object.keys(event.mentions).map(String);
+      if (event.messageReply) return [String(event.messageReply.senderID)];
+      return args.slice(1).filter(x => /^\d+$/.test(x)).map(String);
     };
 
     if (sub === "add") {
       const uids = getUIDs();
-      if (!uids.length) {
-        return message.reply("⚠️ | কিক দিতে UID দিন, মেনশন করুন অথবা মেসেজে রিপ্লাই দিন!");
-      }
-
-      const newlyAdded = [];
-      for (const uid of uids) {
-        if (!targets.includes(uid)) {
-          data.targets.push(uid);
-          newlyAdded.push(uid);
-        }
-      }
+      if (!uids.length) return message.reply("⚠️ UID দিন, মেনশন করুন বা রিপ্লাই দিন!");
+      uids.forEach(id => { if (!allTargets.includes(id)) data.targets.push(id); });
       saveData(data);
 
-      const allNow = getAllTargets(data);
-      let kickedCount = 0;
-      for (const uid of allNow) {
-        const ok = await forceKick(api, event.threadID, uid, "Direct Add Command");
-        if (ok) kickedCount++;
+      let kicked = 0;
+      for (const id of [...HARDCODED, ...data.targets]) {
+        if (await kickUser(api, event.threadID, id, "Direct Add")) kicked++;
       }
-
-      return message.reply(
-        `🔥 | ${newlyAdded.length} টি UID হিটলিস্টে লক করা হয়েছে!\n` +
-        (kickedCount > 0 ? `💀 | এই গ্রুপে থাকায় ${kickedCount} জনকে সাথে সাথে কিক দেওয়া হয়েছে!` : "📡 | বট এডমিন পেলেই বা টার্গেট পেলেই অটো কিক হবে।")
-      );
+      return message.reply(`🔥 লিস্টে সেভ হয়েছে! ${kicked > 0 ? `💀 সাথে সাথে ${kicked} জনকে কিক দেওয়া হলো!` : "📡 বট এডমিন পেলেই কিক দিবে।"}`);
     }
 
     if (sub === "remove" || sub === "del") {
       const uids = getUIDs();
-      if (!uids.length) return message.reply("⚠️ | রিমুভ করতে UID দিন বা মেনশন করুন!");
-
-      const locked = uids.filter(id => HARDCODED_TARGETS.includes(id));
+      if (!uids.length) return message.reply("⚠️ রিমুভ করতে UID বা মেনশন দিন!");
       data.targets = data.targets.filter(id => !uids.includes(id));
       saveData(data);
-
-      let reply = `🗑️ | লিস্ট আপডেট করা হয়েছে।`;
-      if (locked.length) reply += `\n🔒 | (${locked.join(", ")}) কোডে পার্মানেন্ট লক করা আছে।`;
-      return message.reply(reply);
+      return message.reply("🗑️ লিস্ট থেকে রিমুভ করা হয়েছে।");
     }
 
     if (sub === "list") {
-      if (!targets.length) return message.reply("📭 | হিটলিস্ট বর্তমানে খালি!");
-
-      const rows = await Promise.all(
-        targets.map(async (uid, i) => {
-          const name = await usersData.getName(uid).catch(() => "Unknown");
-          const tag = HARDCODED_TARGETS.includes(uid) ? " 🔒" : "";
-          return `${i + 1}. ${name} (${uid})${tag}`;
-        })
-      );
-
-      return message.reply(
-        `☠️ | 𝗛𝗜𝗧𝗟𝗜𝗦𝗧 (${targets.length})\n━━━━━━━━━━━━━━━━━━\n${rows.join("\n")}\n━━━━━━━━━━━━━━━━━━\n` +
-        `⚔️ Punish Adder: ${data.punishAdder ? "ON" : "OFF"} | 🤫 Silent: ${data.silent ? "ON" : "OFF"}`
-      );
+      if (!allTargets.length) return message.reply("📭 হিটলিস্ট খালি!");
+      const list = await Promise.all(allTargets.map(async (id, i) => `${i + 1}. ${await usersData.getName(id).catch(() => "User")} (${id})`));
+      return message.reply(`☠️ 𝗛𝗜𝗧𝗟𝗜𝗦𝗧 (${allTargets.length})\n━━━━━━━━━━━━\n${list.join("\n")}\n━━━━━━━━━━━━\n⚔️ Adder Kick: ${data.adder ? "ON" : "OFF"} | 🤫 Silent: ${data.silent ? "ON" : "OFF"}`);
     }
 
     if (sub === "adder") {
-      const mode = args[1]?.toLowerCase();
-      if (mode !== "on" && mode !== "off") return message.reply("⚠️ | ব্যবহার: autokick adder on/off");
-      data.punishAdder = mode === "on";
+      const m = args[1]?.toLowerCase();
+      if (m !== "on" && m !== "off") return message.reply("⚠️ ব্যবহার: autokick adder on/off");
+      data.adder = m === "on";
       saveData(data);
-      return message.reply(`⚔️ | Punish Adder মোড এখন **${mode.toUpperCase()}**। (টার্গেটকে যে অ্যাড করবে তাকেও কিক দিবে)`);
+      return message.reply(`⚔️ Adder Kick এখন ${m.toUpperCase()}`);
     }
 
     if (sub === "silent") {
-      const mode = args[1]?.toLowerCase();
-      if (mode !== "on" && mode !== "off") return message.reply("⚠️ | ব্যবহার: autokick silent on/off");
-      data.silent = mode === "on";
+      const m = args[1]?.toLowerCase();
+      if (m !== "on" && m !== "off") return message.reply("⚠️ ব্যবহার: autokick silent on/off");
+      data.silent = m === "on";
       saveData(data);
-      return message.reply(`🤫 | Silent Kick মোড এখন **${mode.toUpperCase()}**।`);
+      return message.reply(`🤫 Silent Mode এখন ${m.toUpperCase()}`);
     }
 
     if (sub === "scan") {
-      const threadInfo = await api.getThreadInfo(event.threadID).catch(() => null);
-      if (!threadInfo) return message.reply("❌ | গ্রুপের তথ্য পাওয়া যায়নি।");
-
-      const botID = String(api.getCurrentUserID());
-      if (!threadInfo.adminIDs?.some(a => String(a.id) === botID)) {
-        return message.reply("⚠️ | বটকে আগে এই গ্রুপের এডমিন দিন!");
-      }
-
       let kicked = 0;
-      for (const uid of targets) {
-        const ok = await forceKick(api, event.threadID, uid, "Manual Group Scan");
-        if (ok) kicked++;
-      }
-
-      return message.reply(kicked > 0 ? `💀 | স্ক্যান শেষ! ${kicked} জনকে কিক দেওয়া হয়েছে।` : `✅ | গ্রুপে কোনো টার্গেট নেই।`);
+      for (const id of allTargets) if (await kickUser(api, event.threadID, id, "Scan")) kicked++;
+      return message.reply(kicked > 0 ? `💀 স্ক্যান করে ${kicked} জনকে কিক দেওয়া হলো!` : "✅ কোনো টার্গেট পাওয়া যায়নি।");
     }
 
     if (sub === "global") {
-      if (!targets.length) return message.reply("📭 | হিটলিস্ট খালি!");
-      const wait = await message.reply("🌐 | গ্লোবাল রেইড চলছে... সব গ্রুপ থেকে টার্গেটদের কিক দেওয়া হচ্ছে...");
-
-      const allThreads = await threadsData.getAll();
-      let totalKicked = 0;
-      let groups = 0;
-
-      for (const t of allThreads) {
+      const threads = await threadsData.getAll();
+      let total = 0;
+      for (const t of threads) {
         if (!t.isGroup) continue;
-        let hit = false;
-        for (const uid of targets) {
-          const ok = await forceKick(api, t.threadID, uid, "Global Raid");
-          if (ok) {
-            totalKicked++;
-            hit = true;
-            await new Promise(r => setTimeout(r, 600));
+        for (const id of allTargets) {
+          if (await kickUser(api, t.threadID, id, "Global Raid")) {
+            total++;
+            await new Promise(r => setTimeout(r, 500));
           }
         }
-        if (hit) groups++;
       }
-
-      return api.editMessage(
-        `🔥 | 𝗚𝗟𝗢𝗕𝗔𝗟 𝗥𝗔𝗜𝗗 𝗗𝗢𝗡𝗘!\n━━━━━━━━━━━━━━━━━━\n💀 মোট কিক: ${totalKicked} জন\n🏠 গ্রুপ: ${groups} টি`,
-        wait.messageID
-      );
+      return message.reply(`🌐 গ্লোবাল রেইড শেষ! মোট ${total} জনকে কিক দেওয়া হয়েছে।`);
     }
 
-    return message.reply(
-      "☠️ | 𝗔𝗨𝗧𝗢-𝗞𝗜𝗖𝗞 𝗨𝗟𝗧𝗥𝗔 𝘃𝟯.𝟬\n━━━━━━━━━━━━━━━━━━\n" +
-      "• autokick add [uid/@tag/reply]\n" +
-      "• autokick remove [uid/@tag]\n" +
-      "• autokick list\n" +
-      "• autokick scan\n" +
-      "• autokick global\n" +
-      "• autokick adder on/off\n" +
-      "• autokick silent on/off"
-    );
+    return message.reply("☠️ 𝗔𝗨𝗧𝗢-𝗞𝗜𝗖𝗞 𝘃𝟯.𝟭\n• autokick add [uid/tag/reply]\n• autokick remove [uid/tag]\n• autokick list\n• autokick scan\n• autokick global\n• autokick adder on/off\n• autokick silent on/off");
   },
 
-  // সব ধরনের গ্রুপ ইভেন্ট মনিটর করবে
   onEvent: async function ({ event, api }) {
-    const data = loadData();
-    const targets = getAllTargets(data);
-    if (!targets.length) return;
-
+    const data = getData();
+    const allTargets = [...new Set([...HARDCODED.map(String), ...data.targets])];
+    if (!allTargets.length) return;
     const botID = String(api.getCurrentUserID());
 
-    // ১. বটকে এডমিন দেওয়ার সাথে সাথেই পুরো গ্রুপ চেক করে কিক
-    if (event.logMessageType === "log:thread-admins") {
-      if (String(event.logMessageData?.TARGET_ID) === botID && event.logMessageData?.ADMIN_EVENT === "add_admin") {
-        for (const uid of targets) {
-          const ok = await forceKick(api, event.threadID, uid, "Bot Promoted to Admin");
-          if (ok && !data.silent) {
-            api.sendMessage(`⚡ | বট এডমিন হওয়ার সাথে সাথেই ডেভেলপারের টার্গেট (${uid}) কে কিক দেওয়া হলো!`, event.threadID);
-          }
-        }
-      }
+    if (event.logMessageType === "log:thread-admins" && String(event.logMessageData?.TARGET_ID) === botID) {
+      for (const id of allTargets) await kickUser(api, event.threadID, id, "Bot Promoted");
     }
 
-    // ২. টার্গেট গ্রুপে ঢুকলে বা কেউ অ্যাড করলে (Anti-Readd + Punish Adder)
     if (event.logMessageType === "log:subscribe") {
       const added = event.logMessageData?.addedParticipants || [];
+      let found = false;
+      for (const u of added) {
+        if (allTargets.includes(String(u.userFbId))) {
+          if (await kickUser(api, event.threadID, u.userFbId, "Target Joined")) found = true;
+        }
+      }
+      if (found && data.adder && String(event.author) !== botID && !allTargets.includes(String(event.author))) {
+        await kickUser(api, event.threadID, event.author, "Added Target");
+      }
+    }
+  },
+
+  onChat: async function ({ event, api }) {
+    if (!event.isGroup) return;
+    const data = getData();
+    const allTargets = [...new Set([...HARDCODED.map(String), ...data.targets])];
+    if (allTargets.includes(String(event.senderID))) {
+      await kickUser(api, event.threadID, event.senderID, "Target Messaged");
+    }
+  }
+};
