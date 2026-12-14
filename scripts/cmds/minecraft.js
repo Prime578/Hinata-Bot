@@ -1,13 +1,13 @@
-const fs = require("fs-extra");
+const fs = require("fs");
 const path = require("path");
 
 const DATA_PATH = path.join(__dirname, "cache", "minecraft_data.json");
 
 function loadData() {
   try {
-    fs.ensureDirSync(path.dirname(DATA_PATH));
-    if (!fs.existsSync(DATA_PATH)) fs.writeJsonSync(DATA_PATH, {});
-    return fs.readJsonSync(DATA_PATH);
+    fs.mkdirSync(path.dirname(DATA_PATH), { recursive: true });
+    if (!fs.existsSync(DATA_PATH)) fs.writeFileSync(DATA_PATH, "{}");
+    return JSON.parse(fs.readFileSync(DATA_PATH, "utf8"));
   } catch {
     return {};
   }
@@ -15,11 +15,9 @@ function loadData() {
 
 function saveData(data) {
   try {
-    fs.ensureDirSync(path.dirname(DATA_PATH));
-    fs.writeJsonSync(DATA_PATH, data, { spaces: 2 });
-  } catch (e) {
-    console.error("[minecraft] Save error:", e);
-  }
+    fs.mkdirSync(path.dirname(DATA_PATH), { recursive: true });
+    fs.writeFileSync(DATA_PATH, JSON.stringify(data, null, 2));
+  } catch (e) {}
 }
 
 const PICKAXES = [
@@ -48,14 +46,7 @@ const MOBS = [
 
 function getPlayer(db, uid, name) {
   if (!db[uid]) {
-    db[uid] = {
-      name: name || "Steve",
-      pickaxe: 0,
-      xp: 0,
-      mined: 0,
-      kills: 0,
-      lastMine: 0
-    };
+    db[uid] = { name: name || "Steve", pickaxe: 0, xp: 0, mined: 0, kills: 0, lastMine: 0 };
   }
   if (name) db[uid].name = name;
   return db[uid];
@@ -79,20 +70,9 @@ module.exports = {
     author: "Ry Samir",
     countDown: 5,
     role: 0,
-    shortDescription: {
-      en: "Play a Minecraft mining and survival mini-game"
-    },
-    longDescription: {
-      en: "Mine ores, upgrade pickaxes, and fight mobs to earn GoatBot money"
-    },
+    description: { en: "Play a Minecraft mining and survival mini-game" },
     category: "game",
-    guide: {
-      en:
-        "   {pn} mine → go mining for ores\n" +
-        "   {pn} fight → battle a random mob\n" +
-        "   {pn} upgrade → upgrade your pickaxe\n" +
-        "   {pn} profile → check your Minecraft stats"
-    }
+    guide: { en: "{pn} mine | fight | upgrade | profile" }
   },
 
   onStart: async function ({ args, event, message, usersData, prefix, commandName }) {
@@ -100,13 +80,12 @@ module.exports = {
     const userData = await usersData.get(uid);
     const db = loadData();
     const player = getPlayer(db, uid, userData.name);
-
     const sub = (args[0] || "").toLowerCase();
 
     // 1. MINE
     if (sub === "mine" || sub === "m") {
       const now = Date.now();
-      const cooldown = 15 * 1000; // 15s cooldown
+      const cooldown = 15000;
       if (now - player.lastMine < cooldown) {
         const wait = Math.ceil((cooldown - (now - player.lastMine)) / 1000);
         return message.reply(`⏳ You're tired! Wait **${wait}s** before mining again.`);
@@ -121,45 +100,51 @@ module.exports = {
       player.xp += 10;
       saveData(db);
 
-      await usersData.set(uid, {
-        money: (userData.money || 0) + earned,
-        data: userData.data
-      });
+      const newBal = (userData.money || 0) + earned;
+      await usersData.set(uid, { money: newBal, data: userData.data });
 
       return message.reply(
-        `⛏️ 𝗠𝗜𝗡𝗘𝗖𝗥𝗔𝗙𝗧 𝗠𝗜𝗡𝗜𝗡𝗚\n` +
-        `━━━━━━━━━━━━━━━━━━\n` +
+        `⛏️ 𝗠𝗜𝗡𝗘𝗖𝗥𝗔𝗙𝗧 𝗠𝗜𝗡𝗜𝗡𝗚\n━━━━━━━━━━━━━━━━━━\n` +
         `• Tool: ${pick.emoji} ${pick.name} (${pick.mult}x)\n` +
         `• Found: ${ore.emoji} **${ore.name}**\n` +
         `• Sold for: **$${earned.toLocaleString()}**\n` +
-        `• New Balance: **$${((userData.money || 0) + earned).toLocaleString()}**`
+        `• New Balance: **$${newBal.toLocaleString()}**`
       );
     }
 
     // 2. FIGHT MOB
     if (sub === "fight" || sub === "hunt") {
       const mob = MOBS[Math.floor(Math.random() * MOBS.length)];
-      const bonusChance = player.pickaxe * 0.04; // better gear helps slightly
-      const won = Math.random() < Math.min(0.9, mob.winChance + bonusChance);
+      const won = Math.random() < Math.min(0.9, mob.winChance + player.pickaxe * 0.04);
 
       if (won) {
         player.kills += 1;
         player.xp += 25;
         saveData(db);
 
-        await usersData.set(uid, {
-          money: (userData.money || 0) + mob.reward,
-          data: userData.data
-        });
+        const newBal = (userData.money || 0) + mob.reward;
+        await usersData.set(uid, { money: newBal, data: userData.data });
 
         return message.reply(
-          `⚔️ 𝗠𝗢𝗕 𝗕𝗔𝗧𝗧𝗟𝗘 — 𝗩𝗜𝗖𝗧𝗢𝗥𝗬!\n` +
-          `━━━━━━━━━━━━━━━━━━\n` +
+          `⚔️ 𝗠𝗢𝗕 𝗕𝗔𝗧𝗧𝗟𝗘 — 𝗩𝗜𝗖𝗧𝗢𝗥𝗬!\n━━━━━━━━━━━━━━━━━━\n` +
           `• Enemy: ${mob.emoji} ${mob.name}\n` +
           `• Loot Earned: **+$${mob.reward.toLocaleString()}**\n` +
           `• Total Kills: **${player.kills}**`
         );
       } else {
         const penalty = Math.min(userData.money || 0, 100);
-        await usersData.set(uid, {
-          money: (userDat
+        const newBal = (userData.money || 0) - penalty;
+        await usersData.set(uid, { money: newBal, data: userData.data });
+
+        return message.reply(
+          `💀 𝗠𝗢𝗕 𝗕𝗔𝗧𝗧𝗟𝗘 — 𝗗𝗘𝗙𝗘𝗔𝗧!\n━━━━━━━━━━━━━━━━━━\n` +
+          `• You were slain by ${mob.emoji} **${mob.name}**!\n` +
+          `• Lost: **-$${penalty.toLocaleString()}**`
+        );
+      }
+    }
+
+    // 3. UPGRADE PICKAXE
+    if (sub === "upgrade" || sub === "up") {
+      const nextIdx = player.pickaxe + 1;
+     
