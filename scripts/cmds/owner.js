@@ -1,11 +1,11 @@
-"use strict";
+/cmd install owner.js "use strict";
 
 const axios = require("axios");
 const fs = require("fs-extra");
 const path = require("path");
 const os = require("os");
 
-const VIDEO_URL = "https://catbox.moe";
+const VIDEO_URL = "https://files.catbox.moe/wrymh5.mp4";
 
 function formatUptime(seconds) {
   const d = Math.floor(seconds / 86400);
@@ -18,8 +18,8 @@ function formatUptime(seconds) {
 module.exports = {
   config: {
     name: "owner",
-    aliases: ["dev", "prodev", "Owner", "admininfo"],
-    version: "3.4",
+    aliases: ["dev", "prodev", "prodeveloper", "owner", "admininfo"],
+    version: "3.5",
     author: "👑Ry Samir",
     countDown: 5,
     role: 0,
@@ -88,7 +88,7 @@ module.exports = {
 ✦ 𝐒𝐭𝐚𝐭𝐮𝐬 : 🟢 Online & Active
 
 🌐 𝐒𝐎𝐂𝐈𝐀𝐋 & 𝐂𝐎𝐍𝐓𝐀𝐂𝐓
-📘 𝐅𝐚𝐜𝐞𝐛𝐨𝐨𝐤 : https://facebook.com/Ry.Samir
+📘 𝐅𝐚𝐜𝐞𝐛𝐨𝐨𝐤 : https://facebook.com/ry.samir
 💬 𝐖𝐡𝐚𝐭𝐬𝐀𝐩𝐩 : 0161×××××××2
 ✈️ 𝐓𝐞𝐥𝐞𝐠𝐫𝐚𝐦 : @Nothing
 📸 𝐈𝐧𝐬𝐭𝐚𝐠𝐫𝐚𝐦 : ry samir
@@ -140,7 +140,7 @@ module.exports = {
         message.unsend(waitMsg.messageID).catch(() => {});
       }
       await message.reply(
-        ownerInfo || `👑 𝐎𝐰𝐧𝐞𝐫 : 👑Ry Samir\n☪️ 𝐑𝐞𝐥𝐢𝐠𝐢𝐨𝐧 : Islam\n🤖 𝐁𝐨𝐭 𝐍𝐚𝐦𝐞 : Samir Chat Bot👑\n📍 𝐅𝐫𝐨𝐦 : Dhaka-Tangail\n🎂 𝐀𝐠𝐞 : 15+\n📚 𝐇𝐨𝐛𝐛𝐲 : Student\n💔 𝐑𝐞𝐥𝐚𝐭𝐢𝐨𝐧𝐬𝐡𝐢𝐩 : Single\n💬 𝐖𝐡𝐚𝐭𝐬𝐀𝐩𝐩 : 0161×××××××2\n📘 𝐅𝐁 : https://facebook.com✈️ 𝐓𝐆 : @Nothing\n📸 𝐈𝐆 : ry samir`
+        ownerInfo || `👑 𝐎𝐰𝐧𝐞𝐫 : 👑Ry Samir\n☪️ 𝐑𝐞𝐥𝐢𝐠𝐢𝐨𝐧 : Islam\n🤖 𝐁𝐨𝐭 𝐍𝐚𝐦𝐞 : Samir Chat Bot👑\n📍 𝐅𝐫𝐨𝐦 : Dhaka-Tangail\n🎂 𝐀𝐠𝐞 : 15+\n📚 𝐇𝐨𝐛𝐛𝐲 : Student\n💔 𝐑𝐞𝐥𝐚𝐭𝐢𝐨𝐧𝐬𝐡𝐢𝐩 : Single\n💬 𝐖𝐡𝐚𝐭𝐬𝐀𝐩𝐩 : 0161×××××××2\n📘 𝐅𝐁 : https://facebook.com/ry.samir\n✈️ 𝐓𝐆 : @Nothing\n📸 𝐈𝐆 : ry samir`
       );
     }
   }
