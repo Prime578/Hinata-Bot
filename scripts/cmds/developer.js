@@ -7,7 +7,7 @@ module.exports = {
     version: "3.2",
     author: "xalman",
     countDown: 3,
-    role: 0,
+    role: 2,
     category: "owner",
     shortDescription: { en: "Manage the developer list" },
     longDescription: { en: "Add, remove, or list bot developers. List option is available to everyone." },
