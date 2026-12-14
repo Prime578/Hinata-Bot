@@ -1,85 +1,158 @@
-const os = require("os"), fs = require("fs"), path = require("path");
+const fs = require("fs-extra");
+const path = require("path");
+const os = require("os");
+const { createCanvas } = require("canvas");
 
 module.exports = {
   config: {
-    name: "uptime2", aliases: ["up2"], version: "1.2", author: "Ry Samir",
-    countDown: 10, role: 0, category: "system",
-    shortDescription: "Tall animated dashboard GIF", guide: "{pn}"
+    name: "uptime2",
+    aliases: ["up2", "status2"],
+    version: "2.1",
+    author: "👑Ry Samir",
+    countDown: 5,
+    role: 0,
+    shortDescription: {
+      en: "Bot Uptime & System Dashboard"
+    },
+    longDescription: {
+      en: "Displays real-time bot and server statistics on a sleek neon dashboard image."
+    },
+    category: "system",
+    guide: {
+      en: "{pn}"
+    }
   },
 
-  onStart: async function ({ message }) {
-    const { createCanvas } = require("canvas");
-    const GIF = require("gifencoder");
-    const W = 540, H = 960, N = 16;
-    const up = process.uptime(), tot = os.totalmem();
-    const D = {
-      d: Math.floor(up / 86400), h: Math.floor(up % 86400 / 3600), m: Math.floor(up % 3600 / 60),
-      ram: Math.round((1 - os.freemem() / tot) * 100),
-      mem: ((tot - os.freemem()) / 1073741824).toFixed(2) + "/" + (tot / 1073741824).toFixed(2) + " GB",
-      load: Math.min(99, Math.round(os.loadavg()[0] * 10)),
-      time: new Date().toLocaleTimeString("en-GB")
-    };
-    const out = path.join(__dirname, "up2_" + Date.now() + ".gif");
-    const x = createCanvas(W, H).getContext("2d");
-    const enc = new GIF(W, H);
-    const done = new Promise(r => enc.createReadStream().pipe(fs.createWriteStream(out)).on("finish", r));
-    enc.start(); enc.setRepeat(0); enc.setDelay(100); enc.setQuality(30);
+  onStart: async function ({ message, event }) {
+    const startTime = Date.now();
 
-    const box = (Y, h, col, title) => {
-      x.save(); x.shadowColor = col; x.shadowBlur = 12; x.strokeStyle = col; x.lineWidth = 1.5;
-      x.fillStyle = "rgba(8,16,40,.85)"; x.fillRect(20, Y, 500, h); x.strokeRect(20, Y, 500, h); x.restore();
-      txt(title, 40, Y + 32, 16, "#fff");
-    };
-    const txt = (s, X, Y, z, col, al = "left") => { x.fillStyle = col; x.font = `bold ${z}px sans-serif`; x.textAlign = al; x.fillText(s, X, Y); };
-    const arc = (X, Y, r, a, b, col, lw) => {
-      x.save(); x.shadowColor = col; x.shadowBlur = 10; x.strokeStyle = col; x.lineWidth = lw;
-      x.beginPath(); x.arc(X, Y, r, a, b); x.stroke(); x.restore();
-    };
+    try {
+      // Format Uptime Helper
+      const formatUptime = (seconds) => {
+        const d = Math.floor(seconds / 86400);
+        const h = Math.floor((seconds % 86400) / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        const s = Math.floor(seconds % 60);
+        return `${d}d ${h}h ${m}m ${s}s`;
+      };
 
-    for (let i = 0; i < N; i++) {
-      const t = i / N * Math.PI * 2;
-      x.fillStyle = "#050b1e"; x.fillRect(0, 0, W, H);
-      txt("GHOSH CONTROL SYSTEM", 20, 40, 22, "#fff");
-      txt("ONLINE", 520, 40, 14, "#22d3ee", "right");
+      // System & Bot Stats
+      const botUptime = formatUptime(process.uptime());
+      const sysUptime = formatUptime(os.uptime());
+      const ping = Date.now() - startTime;
 
-      box(65, 280, "#22d3ee", "SYSTEM OVERVIEW");
-      arc(270, 185, 65, 0, 7, "#12305a", 8);
-      arc(270, 185, 65, t, t + 4.5, "#22d3ee", 8);
-      txt("BOT UPTIME", 270, 175, 10, "#9bb", "center");
-      txt(D.d + "D " + D.h + "H", 270, 202, 24, "#fff", "center");
-      txt("RAM " + D.ram + "%", 40, 298, 13, "#22d3ee");
-      txt(D.mem, 500, 298, 12, "#fff", "right");
-      x.fillStyle = "#12305a"; x.fillRect(40, 312, 460, 8);
-      x.fillStyle = "#22d3ee"; x.fillRect(40, 312, 4.6 * D.ram, 8);
+      const totalMem = os.totalmem() / 1024 / 1024 / 1024;
+      const freeMem = os.freemem() / 1024 / 1024 / 1024;
+      const usedMem = totalMem - freeMem;
+      const memPercent = Math.min(100, Math.round((usedMem / totalMem) * 100));
 
-      box(360, 240, "#22d3ee", "GLOBAL NETWORK");
-      const P = [];
-      for (let k = 0; k < 9; k++) {
-        const a = k / 9 * 6.28 + t * (k % 2 ? 1 : -1) * .6, r = 60 + k % 3 * 45;
-        P.push([270 + Math.cos(a) * r, 470 + Math.sin(a) * r * .5]);
+      const cpus = os.cpus();
+      const cpuModel = cpus[0] ? cpus[0].model.split("@")[0].trim() : "Unknown CPU";
+      const cpuCores = cpus.length;
+      const loadAvg = os.loadavg()[0];
+      const cpuPercent = Math.min(100, Math.max(5, Math.round((loadAvg / cpuCores) * 100)));
+
+      // High-Res Canvas Setup
+      const width = 850;
+      const height = 490;
+      const canvas = createCanvas(width, height);
+      const ctx = canvas.getContext("2d");
+
+      // Helper for Rounded Rectangles
+      function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
       }
-      x.strokeStyle = "#22d3ee88"; x.lineWidth = 1;
-      P.forEach((p, k) => { const q = P[(k + 3) % 9]; x.beginPath(); x.moveTo(...p); x.lineTo(...q); x.stroke(); });
-      P.forEach((p, k) => { x.fillStyle = k % 3 ? "#22d3ee" : "#a855f7"; x.beginPath(); x.arc(p[0], p[1], 5, 0, 7); x.fill(); });
-      x.strokeStyle = "#a855f7"; x.lineWidth = 2; x.beginPath();
-      for (let k = 0; k <= 460; k += 4) x.lineTo(40 + k, 570 + Math.sin(k / 14 + t * 2) * 6);
-      x.stroke();
 
-      box(615, 230, "#a855f7", "SECURITY STATUS");
-      arc(270, 725, 55 + Math.sin(t * 2) * 3, 0, 7, "#a855f7", 3);
-      arc(270, 725, 40, -t, -t + 2, "#22d3ee", 3);
-      txt("PROTECTED", 270, 815, 22, "#34d399", "center");
-      txt("ALL SYSTEMS OPERATIONAL", 270, 835, 10, "#7aa", "center");
+      // 1. Deep Cyber Gradient Background
+      const bgGrad = ctx.createLinearGradient(0, 0, width, height);
+      bgGrad.addColorStop(0, "#050814");
+      bgGrad.addColorStop(0.5, "#0b1124");
+      bgGrad.addColorStop(1, "#111936");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, width, height);
 
-      box(860, 80, "#22d3ee", "");
-      txt("TIME " + D.time, 40, 895, 14, "#fff");
-      txt("UP " + D.d + "d " + D.h + "h " + D.m + "m", 190, 895, 14, "#fff");
-      txt("LOAD " + D.load + "%", 350, 895, 14, "#fff");
-      txt("Author: Ry Samir", 500, 925, 11, "#7aa", "right");
-      enc.addFrame(x);
-    }
-    enc.finish(); await done;
-    await message.reply({ body: "📊 Uptime: " + D.d + "d " + D.h + "h " + D.m + "m | RAM " + D.ram + "%", attachment: fs.createReadStream(out) });
-    fs.unlink(out, () => {});
-  }
-};
+      // 2. Ambient Corner Glows
+      const glow1 = ctx.createRadialGradient(120, 90, 10, 120, 90, 260);
+      glow1.addColorStop(0, "rgba(0, 243, 255, 0.14)");
+      glow1.addColorStop(1, "rgba(0, 243, 255, 0)");
+      ctx.fillStyle = glow1;
+      ctx.fillRect(0, 0, width, height);
+
+      const glow2 = ctx.createRadialGradient(width - 120, height - 90, 10, width - 120, height - 90, 260);
+      glow2.addColorStop(0, "rgba(168, 85, 247, 0.14)");
+      glow2.addColorStop(1, "rgba(168, 85, 247, 0)");
+      ctx.fillStyle = glow2;
+      ctx.fillRect(0, 0, width, height);
+
+      // 3. Subtle Tech Grid
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.035)";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < width; x += 42) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+      for (let y = 0; y < height; y += 42) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+
+      // 4. Outer Glowing Border
+      ctx.save();
+      ctx.shadowColor = "rgba(0, 243, 255, 0.45)";
+      ctx.shadowBlur = 15;
+      ctx.strokeStyle = "#00f3ff";
+      ctx.lineWidth = 2.5;
+      roundRect(18, 18, width - 36, height - 36, 20);
+      ctx.stroke();
+      ctx.restore();
+
+      // 5. Header Section
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 28px sans-serif";
+      ctx.fillText("⚡ SYSTEM & BOT MONITOR", 45, 68);
+
+      // Online Status Pill Badge
+      ctx.fillStyle = "rgba(0, 255, 136, 0.12)";
+      roundRect(width - 175, 42, 130, 36, 18);
+      ctx.fill();
+      ctx.strokeStyle = "#00ff88";
+      ctx.lineWidth = 1.5;
+      roundRect(width - 175, 42, 130, 36, 18);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.shadowColor = "#00ff88";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(width - 150, 60, 6, 0, Math.PI * 2);
+      ctx.fillStyle = "#00ff88";
+      ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = "#00ff88";
+      ctx.font = "bold 16px sans-serif";
+      ctx.fillText("ONLINE", width - 134, 66);
+
+      // Header Gradient Divider
+      const lineGrad = ctx.createLinearGradient(45, 0, width - 45, 0);
+      lineGrad.addColorStop(0, "#00f3ff");
+      lineGrad.addColorStop(0.5, "#a855f7");
+      lineGrad.addColorStop(1, "rgba(168, 85, 247, 0.1)");
+      ctx.strokeStyle = lineGrad;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(45, 92);
+      ctx.lineTo(width - 45, 92);
+      ctx.stroke();
+
+ 
