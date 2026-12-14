@@ -1,86 +1,98 @@
-const fs = require("fs-extra");
-const path = require("path");
-const { createCanvas } = require("canvas");
+if (!process.stderr.clearLine) process.stderr.clearLine = () => {};
+if (!process.stderr.cursorTo) process.stderr.cursorTo = () => {};
+
+const fs = require("fs"), path = require("path"), { createCanvas } = require("canvas");
+
+const genCode = n => {
+  const d = ["0","1","2","3","4","5","6","7","8","9"];
+  for (let i = 9; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; }
+  return d.slice(0, n).join("");
+};
+
+async function drawHUD(st) {
+  const W = 720, H = 560, cv = createCanvas(W, H), x = cv.getContext("2d");
+  const col = st.status === "WIN" ? "#10b981" : st.status === "LOSE" ? "#ef4444" : "#00f0ff";
+  x.fillStyle = "#060b19"; x.fillRect(0, 0, W, H);
+  x.strokeStyle = col; x.lineWidth = 3; x.strokeRect(14, 14, W - 28, H - 28);
+  x.fillStyle = col; x.font = "bold 24px monospace"; x.fillText(`CYBER VAULT // ${st.tier}`, 32, 52);
+  x.fillStyle = "#94a3b8"; x.font = "15px monospace";
+  x.fillText(`AGENT: ${st.agent.slice(0, 20)} | ATTEMPTS: ${st.history.length}/${st.max}`, 32, 80);
+
+  let y = 125;
+  for (let i = 0; i < st.max; i++) {
+    const h = st.history[i];
+    x.fillStyle = "rgba(15, 23, 42, 0.85)"; x.fillRect(32, y - 24, W - 64, 34);
+    x.strokeStyle = h ? col : "#1e293b"; x.lineWidth = 1; x.strokeRect(32, y - 24, W - 64, 34);
+    x.font = "bold 17px monospace";
+    if (h) {
+      x.fillStyle = "#fff"; x.fillText(`#${i + 1}  [ ${h.code.split("").join(" ")} ]`, 48, y);
+      x.fillStyle = "#10b981"; x.fillText(`EXACT: ${h.exact}`, 360, y);
+      x.fillStyle = "#f59e0b"; x.fillText(`SHIFT: ${h.shift}`, 510, y);
+    } else {
+      x.fillStyle = "#334155"; x.fillText(`#${i + 1}  [ ${"_ ".repeat(st.digits).trim()} ]   AWAITING PAYLOAD...`, 48, y);
+    }
+    y += 42;
+  }
+  const dir = path.join(__dirname, "cache"); fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `cv_${Date.now()}.png`);
+  fs.writeFileSync(file, cv.toBuffer("image/png"));
+  return file;
+}
 
 module.exports = {
   config: {
-    name: "cybervault",
-    aliases: ["cv", "vault", "hackgame"],
-    version: "1.0",
-    author: "JABED",
-    countDown: 5,
-    role: 0,
-    description: {
-      en: "High-tech tactical cyber vault breach game with dynamic neon HUD graphics, node tracing, and economy rewards.",
-      bn: "আধুনিক নিওন গ্রাফিক্স এবং ইকোনমি রিওয়ার্ড সহ একটি অ্যাডভান্সড সাইবার ভল্ট হ্যাকিং গেম।"
-    },
-    category: "game",
-    guide: {
-      en: "{pn} [easy | medium | hard]\n   Example: {pn} medium",
-      bn: "{pn} [easy | medium | hard]\n   উদাহরণ: {pn} medium"
-    }
+    name: "cybervault", aliases: ["cv", "vault", "hackgame"], version: "1.1", author: "Ry Samir",
+    countDown: 5, role: 0, category: "game",
+    description: { en: "Neon HUD Cyber Vault hacking game with economy rewards" },
+    guide: { en: "{pn} [easy | medium | hard]" }
   },
 
-  langs: {
-    en: {
-      invalidDiff: "⚠️ Invalid security tier! Choose: easy, medium, or hard.\nExample: %1 medium",
-      startCaption: "⚡ CYBER VAULT BREACH INITIATED ⚡\n━━━━━━━━━━━━━━━━━━━━━━\n👤 Agent: %1\n🛡️ Security Tier: %2\n🔢 Code Length: %3 Digits (Unique)\n🔋 Attempts Left: %4\n💰 Potential Payout: $%5\n━━━━━━━━━━━━━━━━━━━━━━\n💬 Reply to this image with a %3-digit unique code (e.g., %6) to inject payload!",
-      notYourSession: "⛔ Access Denied! This terminal belongs to another agent.",
-      invalidCode: "⚠️ Invalid payload! Enter exactly %1 UNIQUE digits (0-9) with no spaces.",
-      duplicateCode: "⚠️ Payload %1 was already tested! Try a different combination.",
-      turnCaption: "📡 PACKET TRACE COMPLETE\n━━━━━━━━━━━━━━━━━━━━━━\n🔑 Last Payload: %1\n🟢 EXACT (Right digit & spot): %2\n🟡 SHIFT (Right digit, wrong spot): %3\n🔋 Attempts Left: %4\n━━━━━━━━━━━━━━━━━━━━━━\n💬 Reply with your next %5-digit unique code!",
-      winCaption: "🔓 ACCESS GRANTED — VAULT BREACHED!\n━━━━━━━━━━━━━━━━━━━━━━\n👤 Agent: %1\n🔑 Master Passcode: %2\n⚡ Attempts Used: %3/%4\n💵 Reward Credited: +$%5\n🏦 New Balance: $%6",
-      loseCaption: "🚨 FIREWALL LOCKDOWN — TRACE COMPLETE!\n━━━━━━━━━━━━━━━━━━━━━━\n👤 Agent: %1\n❌ System locked you out after %2 failed attempts.\n🔑 The Master Passcode was: %3\n💡 Tip: Use EXACT and SHIFT nodes to deduce positions.",
-      error: "❌ System Error: Neural link interrupted. Please try again later."
-    },
-    bn: {
-      invalidDiff: "⚠️ ভুল সিকিউরিটি লেভেল! বেছে নিন: easy, medium, অথবা hard।\nউদাহরণ: %1 medium",
-      startCaption: "⚡ সাইবার ভল্ট হ্যাকিং শুরু হয়েছে ⚡\n━━━━━━━━━━━━━━━━━━━━━━\n👤 এজেন্ট: %1\n🛡️ সিকিউরিটি লেভেল: %2\n🔢 কোডের দৈর্ঘ্য: %3 ডিজিট (ভিন্ন ভিন্ন)\n🔋 বাকি সুযোগ: %4 বার\n💰 সম্ভাব্য পুরস্কার: $%5\n━━━━━━━━━━━━━━━━━━━━━━\n💬 হ্যাক করতে এই ছবিতে রিপ্লাই দিয়ে %3-ডিজিটের একটি ইউনিক কোড লিখুন (যেমন: %6)!",
-      notYourSession: "⛔ অ্যাক্সেস ডিনাইড! এই টার্মিনালটি অন্য এজেন্টের।",
-      invalidCode: "⚠️ ভুল কোড! স্পেস ছাড়া ঠিক %1 টি ভিন্ন ভিন্ন সংখ্যা (0-9) লিখুন।",
-      duplicateCode: "⚠️ %1 কোডটি আগেই পরীক্ষা করা হয়েছে! নতুন কোড দিন।",
-      turnCaption: "📡 প্যাকেট ট্রেস সম্পন্ন\n━━━━━━━━━━━━━━━━━━━━━━\n🔑 শেষ কোড: %1\n🟢 EXACT (সঠিক সংখ্যা ও সঠিক স্থান): %2\n🟡 SHIFT (সঠিক সংখ্যা, ভুল স্থান): %3\n🔋 বাকি সুযোগ: %4 বার\n━━━━━━━━━━━━━━━━━━━━━━\n💬 পরবর্তী %5-ডিজিটের কোডটি রিপ্লাই দিন!",
-      winCaption: "🔓 অ্যাক্সেস গ্রান্টেড — ভল্ট হ্যাক সফল!\n━━━━━━━━━━━━━━━━━━━━━━\n👤 এজেন্ট: %1\n🔑 মাস্টার পাসকোড: %2\n⚡ ব্যবহৃত সুযোগ: %3/%4\n💵 পুরস্কার যোগ হয়েছে: +$%5\n🏦 বর্তমান ব্যালেন্স: $%6",
-      loseCaption: "🚨 ফায়ারওয়াল লকডাউন — আপনি ধরা পড়েছেন!\n━━━━━━━━━━━━━━━━━━━━━━\n👤 এজেন্ট: %1\n❌ %2 বার ব্যর্থ চেষ্টার পর সিস্টেম লক হয়ে গেছে।\n🔑 মাস্টার পাসকোড ছিল: %3\n💡 টিপস: EXACT এবং SHIFT সিগন্যাল দেখে সঠিক সংখ্যা অনুমান করুন।",
-      error: "❌ সিস্টেম এরর: সংযোগ বিচ্ছিন্ন হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।"
-    }
-  },
-
-  onStart: async function ({ event, args, message, usersData, getLang, commandName }) {
+  onStart: async function ({ event, args, message, usersData, commandName }) {
     try {
       const tiers = {
-        easy: { label: "ALPHA [EASY]", digits: 3, maxAttempts: 7, reward: 500, sample: "482" },
-        medium: { label: "OMEGA [MEDIUM]", digits: 4, maxAttempts: 8, reward: 1200, sample: "7194" },
-        hard: { label: "NEXUS [HARD]", digits: 5, maxAttempts: 9, reward: 3000, sample: "39052" }
+        easy: { tier: "ALPHA [EASY]", digits: 3, max: 7, reward: 500, ex: "482" },
+        medium: { tier: "OMEGA [MEDIUM]", digits: 4, max: 8, reward: 1200, ex: "7194" },
+        hard: { tier: "NEXUS [HARD]", digits: 5, max: 9, reward: 3000, ex: "39052" }
       };
+      const t = (args[0] || "medium").toLowerCase();
+      if (!tiers[t]) return message.reply(`⚠️ Choose: easy, medium, or hard. Example: ${commandName} medium`);
 
-      const inputTier = (args[0] || "medium").toLowerCase();
-      if (!tiers[inputTier]) {
-        return message.reply(getLang("invalidDiff", commandName));
-      }
+      const cfg = tiers[t], agent = await usersData.getName(event.senderID);
+      const state = { ...cfg, secret: genCode(cfg.digits), agent, history: [], status: "ACTIVE" };
+      const img = await drawHUD(state);
 
-      const configTier = tiers[inputTier];
-      const secretCode = generateUniqueDigits(configTier.digits);
-      const userName = await usersData.getName(event.senderID);
+      const sent = await message.reply({
+        body: `⚡ 𝗖𝗬𝗕𝗘𝗥 𝗩𝗔𝗨𝗟𝗧 𝗕𝗥𝗘𝗔𝗖𝗛 ⚡\n━━━━━━━━━━━━━━━━━━\n👤 Agent: ${agent}\n🛡️ Tier: ${cfg.tier}\n🔢 Digits: ${cfg.digits} (Unique)\n🔋 Attempts: ${cfg.max}\n💰 Reward: $${cfg.reward}\n━━━━━━━━━━━━━━━━━━\n💬 Reply with a ${cfg.digits}-digit unique code (e.g. ${cfg.ex})!`,
+        attachment: fs.createReadStream(img)
+      });
+      setTimeout(() => fs.unlink(img, () => {}), 5000);
+      global.GoatBot.onReply.set(sent.messageID, { commandName: this.config.name, messageID: sent.messageID, author: event.senderID, state });
+    } catch (e) { message.reply(`❌ Error: ${e.message}`); }
+  },
 
-      const gameState = {
-        secretCode,
-        digits: configTier.digits,
-        maxAttempts: configTier.maxAttempts,
-        reward: configTier.reward,
-        tierLabel: configTier.label,
-        agentName: userName,
-        history: [],
-        status: "ACTIVE"
-      };
+  onReply: async function ({ event, Reply, message, usersData }) {
+    if (String(event.senderID) !== String(Reply.author)) return message.reply("⛔ Access Denied! Not your terminal.");
+    const guess = (event.body || "").trim();
+    const st = Reply.state;
+    if (!new RegExp(`^\\d{${st.digits}}$`).test(guess) || new Set(guess).size !== st.digits) {
+      return message.reply(`⚠️ Enter exactly ${st.digits} UNIQUE digits (0-9) with no spaces!`);
+    }
+    if (st.history.some(h => h.code === guess)) return message.reply(`⚠️ ${guess} already tested!`);
 
-      const imagePath = await renderCyberHUD(gameState);
+    let exact = 0, shift = 0;
+    for (let i = 0; i < st.digits; i++) {
+      if (guess[i] === st.secret[i]) exact++;
+      else if (st.secret.includes(guess[i])) shift++;
+    }
+    st.history.push({ code: guess, exact, shift });
+    const left = st.max - st.history.length;
 
-      const sentInfo = await message.reply({
-        body: getLang(
-          "startCaption",
-          userName,
-          configTier.label,
-          configTier.digits,
-          configTier.maxAttempts,
-          configTier
+    if (exact === st.digits) {
+      st.status = "WIN";
+      global.GoatBot.onReply.delete(Reply.messageID);
+      const u = await usersData.get(event.senderID);
+      const bal = (u.money || 0) + st.reward;
+      await usersData.set(event.senderID, { money: bal, data: u.data });
+      const img = await drawHUD(st);
+      await message.reply({
+        body: `🔓 𝗔𝗖𝗖𝗘𝗦𝗦 𝗚𝗥𝗔𝗡𝗧𝗘𝗗!\n━━━━━━━━━━━━━━━━━━\n👤 Agent: ${st.agent}\n🔑 Passcode: ${st.secret}\n⚡ 
