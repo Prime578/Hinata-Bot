@@ -4,7 +4,7 @@ module.exports = {
                 version: "2.7",
                 author: "MahMUD",
                 countDown: 5,
-                role: 0,
+                role: 3,
                 description: {
                         bn: "বোটের গিটহাব লিঙ্ক এবং টিউটোরিয়াল ভিডিও পান",
                         en: "Get the GitHub fork link and tutorial video",
