@@ -1,4 +1,4 @@
-/cmd install owner.js "use strict";
+"use strict";
 
 const axios = require("axios");
 const fs = require("fs-extra");
