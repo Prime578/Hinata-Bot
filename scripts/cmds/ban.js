@@ -1,251 +1,141 @@
 module.exports = {
   config: {
     name: "ban",
-    aliases: ["unban", "banuser", "gban", "tban"],
-    version: "23.0",
+    aliases: ["gban", "tban"],
+    version: "24.0",
     author: "Ry Samir",
     countDown: 3,
-    role: 2, // Bot Admin only
-    shortDescription: {
-      en: "Ultimate v23.0 Global, Timed, Thread & Group Ban System"
-    },
-    longDescription: {
-      en: "Complete moderation engine supporting permanent global bans, timed auto-unbans, group kick-bans with rejoin prevention, and thread bans"
-    },
+    role: 2,
+    shortDescription: "Global, Timed & Group Ban System",
+    longDescription: "Ban/Unban users globally, timed auto-unban, group kick-ban, and thread ban",
     category: "admin",
-    guide: {
-      en: 
-        "{pn} [@mention/reply/UID] [reason] -> Permanent Global Ban\n" +
-        "{pn} [@mention/reply/UID] [10m/2h/7d] [reason] -> Timed Global Ban\n" +
-        "{pn} group [@mention/reply/UID] [reason] -> Kick & Ban from current group\n" +
-        "{pn} thread [threadID] [reason] -> Ban an entire group from using bot\n" +
-        "{pn} unban [@mention/reply/UID] -> Global Unban\n" +
-        "{pn} ungroup [@mention/reply/UID] -> Remove group ban\n" +
-        "{pn} unthread [threadID] -> Unban a group\n" +
-        "{pn} list -> View all active bans\n" +
-        "{pn} clear -> Unban all users"
-    }
-  },
-
-  // Helper to parse durations like 10m, 2h, 7d
-  parseDuration: function (str) {
-    if (!str) return null;
-    const match = str.match(/^(\d+)(m|h|d)$/i);
-    if (!match) return null;
-    const value = parseInt(match[1]);
-    const unit = match[2].toLowerCase();
-    const multipliers = { m: 60000, h: 3600000, d: 86400000 };
-    return {
-      ms: value * multipliers[unit],
-      label: `${value}${unit}`
-    };
+    guide: "{pn} [@tag/reply/uid] [10m/2h/7d] [reason]\n{pn} unban [@tag/reply/uid]\n{pn} group [@tag/reply/uid]\n{pn} ungroup [@tag/reply/uid]\n{pn} thread / unthread\n{pn} list"
   },
 
   onStart: async function ({ api, event, args, usersData, threadsData, message }) {
     const { threadID, mentions, messageReply, senderID } = event;
-    const subCmd = args[0]?.toLowerCase();
-    const botAdmins = global.GoatBot?.config?.adminBot || [];
+    const sub = (args[0] || "").toLowerCase();
+    const admins = global.GoatBot?.config?.adminBot || [];
 
-    // Helper to extract Target UID
-    const getTargetID = (argList) => {
-      if (Object.keys(mentions).length > 0) return Object.keys(mentions)[0];
+    const getUid = (list) => {
+      if (mentions && Object.keys(mentions).length) return Object.keys(mentions)[0];
       if (messageReply) return messageReply.senderID;
-      if (argList[0] && !isNaN(argList[0])) return argList[0];
+      if (list[0] && /^\d+$/.test(list[0])) return list[0];
       return null;
     };
 
-    // Helper to clean reason text
-    const getReason = (argList, startIdx = 0) => {
-      let text = argList.slice(startIdx).join(" ");
-      if (Object.keys(mentions).length > 0) {
-        text = text.replace(Object.values(mentions)[0], "").trim();
-      } else if (argList[startIdx] && !isNaN(argList[startIdx])) {
-        text = argList.slice(startIdx + 1).join(" ").trim();
-      }
-      return text || "Violating security protocols";
+    const parseTime = (str) => {
+      const m = (str || "").match(/^(\d+)(m|h|d)$/i);
+      if (!m) return null;
+      const map = { m: 60000, h: 3600000, d: 86400000 };
+      return { ms: parseInt(m[1]) * map[m[2].toLowerCase()], text: m[0] };
     };
 
-    const nowStr = () => new Date().toLocaleString("en-GB", { timeZone: "Asia/Dhaka" });
-
     try {
-      // ==========================================
-      // 1. LIST ALL BANS (GLOBAL, GROUP, THREAD)
-      // ==========================================
-      if (subCmd === "list") {
-        const allUsers = await usersData.getAll();
-        const globalBans = allUsers.filter(u => u.banned?.status);
-        const threadData = await threadsData.get(threadID);
-        const groupBans = threadData?.data?.groupBans || [];
-
-        let report = `🛡️ **SECURITY BAN REGISTRY (v23.0)**\n━━━━━━━━━━━━━━━━━━━━━━\n`;
-        report += `🌐 **Global Banned Users:** ${globalBans.length}\n`;
-        globalBans.slice(0, 15).forEach((u, i) => {
-          const exp = u.banned.expireAt ? `⏳ Expires: ${new Date(u.banned.expireAt).toLocaleString("en-GB", { timeZone: "Asia/Dhaka" })}` : "♾️ Permanent";
-          report += `  ${i + 1}. **${u.name || "User"}** (\`${u.userID}\`)\n     └ 📝 ${u.banned.reason} | ${exp}\n`;
+      if (sub === "list") {
+        const all = await usersData.getAll();
+        const banned = all.filter(u => u.banned?.status);
+        const tData = await threadsData.get(threadID);
+        const gBans = tData?.data?.groupBans || [];
+        let msg = `🛡️ BAN LIST (v24.0)\n🌐 Global: ${banned.length}\n`;
+        banned.slice(0, 10).forEach((u, i) => {
+          msg += `${i + 1}. ${u.name || "User"} (${u.userID}) - ${u.banned.reason}\n`;
         });
-
-        report += `\n🚫 **Current Group Blacklist:** ${groupBans.length}\n`;
-        groupBans.forEach((uid, i) => {
-          report += `  ${i + 1}. UID: \`${uid}\`\n`;
-        });
-
-        report += `━━━━━━━━━━━━━━━━━━━━━━`;
-        return message.reply(report);
+        msg += `\n🚫 Group Blacklist: ${gBans.length}\n${gBans.join(", ") || "None"}`;
+        return message.reply(msg);
       }
 
-      // ==========================================
-      // 2. CLEAR ALL GLOBAL BANS
-      // ==========================================
-      if (subCmd === "clear") {
-        const allUsers = await usersData.getAll();
-        const bannedUsers = allUsers.filter(u => u.banned?.status);
-        if (bannedUsers.length === 0) return message.reply("✅ Database is already clean. No banned users found.");
-
-        for (const u of bannedUsers) {
-          await usersData.set(u.userID, { banned: { status: false, reason: null, date: null, expireAt: null } });
-        }
-        return message.reply(`🧹 **MASS UNBAN COMPLETE**\nCleared **${bannedUsers.length}** banned users from the global blacklist.`);
+      if (sub === "thread" || sub === "unthread") {
+        const tid = args[1] && /^\d+$/.test(args[1]) ? args[1] : threadID;
+        const off = sub === "unthread";
+        await threadsData.set(tid, { banned: { status: !off, reason: off ? null : "Admin Blacklist", date: new Date().toLocaleString() } });
+        return message.reply(off ? `✅ Thread ${tid} unbanned.` : `⛔ Thread ${tid} blacklisted.`);
       }
 
-      // ==========================================
-      // 3. THREAD (GROUP) BOT BAN / UNBAN
-      // ==========================================
-      if (subCmd === "thread" || subCmd === "unthread") {
-        const targetTID = args[1] && !isNaN(args[1]) ? args[1] : threadID;
-        const isUnthread = subCmd === "unthread";
-        const reason = args.slice(args[1] && !isNaN(args[1]) ? 2 : 1).join(" ") || "Thread blacklisted by Admin";
+      if (sub === "group" || sub === "ungroup") {
+        const uid = getUid(args.slice(1));
+        if (!uid) return message.reply("⚠️ Tag, reply, or enter UID.");
+        if (uid == api.getCurrentUserID() || admins.includes(uid)) return message.reply("🛡️ Cannot ban Bot/Admin.");
 
-        await threadsData.set(targetTID, {
-          banned: {
-            status: !isUnthread,
-            reason: isUnthread ? null : reason,
-            date: isUnthread ? null : nowStr()
-          }
-        });
+        const tData = await threadsData.get(threadID);
+        let gBans = tData?.data?.groupBans || [];
+        const name = await usersData.getName(uid);
 
-        return message.reply(
-          isUnthread
-            ? `✅ **THREAD UNBANNED**\n💬 Thread ID: \`${targetTID}\`\nBot commands restored in this group.`
-            : `⛔ **THREAD BLACKLISTED**\n💬 Thread ID: \`${targetTID}\`\n📝 Reason: ${reason}\nBot will ignore all commands in this group.`
-        );
-      }
-
-      // ==========================================
-      // 4. GROUP-LEVEL KICK & BLACKLIST BAN
-      // ==========================================
-      if (subCmd === "group" || subCmd === "ungroup") {
-        const isUngroup = subCmd === "ungroup";
-        const targetID = getTargetID(args.slice(1));
-        if (!targetID) return message.reply("⚠️ Mention a user, reply to them, or enter a UID.");
-        if (targetID == api.getCurrentUserID() || botAdmins.includes(targetID)) {
-          return message.reply("🛡️ [PROTECTED] Cannot group-ban the bot or a Bot Admin.");
+        if (sub === "ungroup") {
+          gBans = gBans.filter(id => id !== uid);
+          await threadsData.set(threadID, { data: { ...tData.data, groupBans: gBans } });
+          return message.reply(`✅ ${name} (${uid}) removed from group ban.`);
         }
 
-        const threadData = await threadsData.get(threadID);
-        let groupBans = threadData?.data?.groupBans || [];
-        const targetName = await usersData.getName(targetID);
-
-        if (isUngroup) {
-          groupBans = groupBans.filter(id => id !== targetID);
-          await threadsData.set(threadID, { data: { ...threadData.data, groupBans } });
-          return message.reply(`✅ **GROUP BAN LIFTED**\n👤 **${targetName}** (\`${targetID}\`) can now rejoin this group.`);
-        } else {
-          if (!groupBans.includes(targetID)) groupBans.push(targetID);
-          await threadsData.set(threadID, { data: { ...threadData.data, groupBans } });
-          const reason = getReason(args, 1);
-
-          await message.reply(
-`🔨 **GROUP KICK & BLACKLIST EXECUTED**
-━━━━━━━━━━━━━━━━━━━━━━
-👤 **Target:** ${targetName}
-🆔 **UID:** \`${targetID}\`
-📝 **Reason:** ${reason}
-🔒 **Anti-Rejoin:** ACTIVE (Auto-kick if re-added)
-━━━━━━━━━━━━━━━━━━━━━━`
-          );
-
-          try {
-            await api.removeUserFromGroup(targetID, threadID);
-          } catch (e) {
-            return message.reply("⚠️ User added to group blacklist, but I need **Group Admin** permissions to kick them!");
-          }
-          return;
-        }
+        if (!gBans.includes(uid)) gBans.push(uid);
+        await threadsData.set(threadID, { data: { ...tData.data, groupBans: gBans } });
+        await message.reply(`🔨 Group Banned & Kicked: ${name} (${uid})`);
+        return api.removeUserFromGroup(uid, threadID).catch(() => message.reply("⚠️ Make bot Group Admin to kick."));
       }
 
-      // ==========================================
-      // 5. GLOBAL UNBAN
-      // ==========================================
-      if (subCmd === "unban") {
-        const targetID = getTargetID(args.slice(1));
-        if (!targetID) return message.reply("⚠️ Mention a user, reply to them, or provide a UID to unban.");
-
-        const userData = await usersData.get(targetID);
-        const targetName = userData?.name || await usersData.getName(targetID);
-
-        if (!userData?.banned?.status) {
-          return message.reply(`ℹ️ **${targetName}** is not currently banned.`);
-        }
-
-        await usersData.set(targetID, {
-          banned: { status: false, reason: null, date: null, expireAt: null }
-        });
-
-        return message.reply(
-`✅ **GLOBAL BAN REVOKED**
-━━━━━━━━━━━━━━━━━━━━━━
-👤 **User:** ${targetName}
-🆔 **UID:** \`${targetID}\`
-🕒 **Time:** ${nowStr()}
-━━━━━━━━━━━━━━━━━━━━━━`
-        );
+      if (sub === "unban") {
+        const uid = getUid(args.slice(1));
+        if (!uid) return message.reply("⚠️ Tag, reply, or enter UID.");
+        const uData = await usersData.get(uid);
+        if (!uData?.banned?.status) return message.reply("ℹ️ User is not banned.");
+        await usersData.set(uid, { banned: { status: false, reason: null, date: null, expireAt: null } });
+        return message.reply(`✅ Unbanned: ${uData.name || uid}`);
       }
 
-      // ==========================================
-      // 6. GLOBAL BAN (PERMANENT OR TIMED)
-      // ==========================================
-      const targetID = getTargetID(args);
-      if (!targetID) {
-        return message.reply("⚠️ Mention a user, reply to their message, or provide a valid UID.");
+      const uid = getUid(args);
+      if (!uid) return message.reply("⚠️ Tag, reply, or enter UID to ban.");
+      if (uid == api.getCurrentUserID() || uid == senderID || admins.includes(uid)) {
+        return message.reply("🛡️ Immunity: Cannot ban yourself, Bot, or Admin.");
       }
 
-      if (targetID == api.getCurrentUserID() || targetID == senderID || botAdmins.includes(targetID)) {
-        return message.reply("🛡️ [IMMUNITY] You cannot ban yourself, the bot, or another Bot Admin.");
+      let timeObj = null;
+      const cleanArgs = [];
+      for (const a of args) {
+        const t = parseTime(a);
+        if (t && !timeObj) timeObj = t;
+        else if (a !== uid && !a.startsWith("@")) cleanArgs.push(a);
       }
 
-      const userData = await usersData.get(targetID);
-      const targetName = userData?.name || await usersData.getName(targetID);
-
-      // Check for duration flag (e.g., 10m, 2h, 7d)
-      let durationObj = null;
-      let reasonStartIdx = 0;
-
-      for (let i = 0; i < args.length; i++) {
-        const parsed = this.parseDuration(args[i]);
-        if (parsed) {
-          durationObj = parsed;
-          args.splice(i, 1); // remove duration token so it doesn't clutter reason
-          break;
-        }
-      }
-
-      const reason = getReason(args, reasonStartIdx);
-      const expireAt = durationObj ? Date.now() + durationObj.ms : null;
-
-      await usersData.set(targetID, {
+      const reason = cleanArgs.join(" ") || "Violating rules";
+      const name = await usersData.getName(uid);
+      await usersData.set(uid, {
         banned: {
           status: true,
-          reason: reason,
-          date: nowStr(),
-          expireAt: expireAt
+          reason,
+          date: new Date().toLocaleString(),
+          expireAt: timeObj ? Date.now() + timeObj.ms : null
         }
       });
 
       return message.reply(
-`⛔ **GLOBAL BAN EXECUTED (v23.0)**
-━━━━━━━━━━━━━━━━━━━━━━
-👤 **Target:** ${targetName}
-🆔 **UID:** \`${targetID}\`
-⏳ **Duration:** ${durationObj ? `${durationObj.label} (Auto-Unban)` : "♾️ Permanent"}
-📝 **Reason:** ${reason}
-📅 **Issued:** ${nowStr()}
+        `⛔ GLOBAL BAN (v24.0)\n` +
+        `👤 Target: ${name}\n` +
+        `🆔 UID: ${uid}\n` +
+        `⏳ Time: ${timeObj ? timeObj.text : "Permanent"}\n` +
+        `📝 Reason: ${reason}`
+      );
+    } catch (e) {
+      return message.reply(`❌ Error: ${e.message}`);
+    }
+  },
+
+  onChat: async function ({ event, usersData }) {
+    if (!event.senderID) return;
+    const u = await usersData.get(event.senderID);
+    if (u?.banned?.status && u.banned.expireAt && Date.now() >= u.banned.expireAt) {
+      await usersData.set(event.senderID, { banned: { status: false, reason: null, date: null, expireAt: null } });
+    }
+  },
+
+  onEvent: async function ({ api, event, threadsData }) {
+    if (event.logMessageType !== "log:subscribe") return;
+    const tData = await threadsData.get(event.threadID);
+    const gBans = tData?.data?.groupBans || [];
+    if (!gBans.length) return;
+    for (const u of (event.logMessageData.addedParticipants || [])) {
+      if (gBans.includes(u.userFbId)) {
+        api.removeUserFromGroup(u.userFbId, event.threadID).catch(() => {});
+      }
+    }
+  }
+};
