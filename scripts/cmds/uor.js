@@ -1,5 +1,5 @@
 // React with one of these emojis on a bot message to unsend (delete) it
-const DELETE_EMOJIS = ["😡", "😠"];
+const DELETE_EMOJIS = ["😡", "😠","🙂"];
 
 // true  = only bot admins can delete by reaction
 // false = anyone in the chat can delete bot messages by reaction
