@@ -1,110 +1,59 @@
+if (!process.stderr.clearLine) process.stderr.clearLine = () => {};
+if (!process.stderr.cursorTo) process.stderr.cursorTo = () => {};
+
 const os = require("os");
-const { performance } = require("perf_hooks");
 
-function formatUptime(seconds) {
-	const d = Math.floor(seconds / (3600 * 24));
-	const h = Math.floor((seconds % (3600 * 24)) / 3600);
-	const m = Math.floor((seconds % 3600) / 60);
-	const s = Math.floor(seconds % 60);
-	return `${d}d ${h}h ${m}m ${s}s`;
-}
-
-function getProgressBar(percentage, length = 10) {
-	const filled = Math.round((percentage / 100) * length);
-	const empty = length - filled;
-	return "█".repeat(Math.max(0, filled)) + "░".repeat(Math.max(0, empty));
-}
+const fmt = s => `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h ${Math.floor(s % 3600 / 60)}m ${Math.floor(s % 60)}s`;
+const bar = (p, l = 10) => "█".repeat(Math.max(0, Math.round(p / 100 * l))) + "░".repeat(Math.max(0, l - Math.round(p / 100 * l)));
 
 module.exports = {
-	config: {
-		name: "monitor",
-		aliases: ["sysinfo", "botstats", "health", "mon"],
-		version: "1.1",
-		author: "👑Ry Samir",
-		countDown: 5,
-		role: 2, // Bot Admin only
-		shortDescription: {
-			en: "Monitor bot health, ping, CPU, and memory"
-		},
-		longDescription: {
-			en: "Displays real-time system performance, API ping, uptime, and database counts for MahMUD's GoatBot fork."
-		},
-		category: "system",
-		guide: {
-			en: "{pn}"
-		}
-	},
+  config: {
+    name: "monitor",
+    aliases: ["sysinfo", "botstats", "health", "mon"],
+    version: "1.3",
+    author: "👑Ry Samir",
+    countDown: 5,
+    role: 2,
+    description: { en: "Monitor bot health, ping, CPU, and memory" },
+    category: "system",
+    guide: { en: "{pn}" }
+  },
 
-	onStart: async function ({ message, api, threadsData, usersData }) {
-		const startPing = performance.now();
-		const loadingMsg = await message.reply("🔄 𝗖𝗵𝗲𝗰𝗸𝗶𝗻𝗴 𝘀𝘆𝘀𝘁𝗲𝗺 𝗵𝗲𝗮𝗹𝘁𝗵 & 𝗯𝗼𝘁 𝘀𝘁𝗮𝘁𝘂𝘀...");
-		const ping = Math.round(performance.now() - startPing);
+  onStart: async function ({ message, api, event, threadsData, usersData }) {
+    const start = Date.now();
+    const wait = await message.reply("🔄 𝗖𝗵𝗲𝗰𝗸𝗶𝗻𝗴 𝘀𝘆𝘀𝘁𝗲𝗺 𝗵𝗲𝗮𝗹𝘁𝗵...");
+    const ping = Date.now() - start;
 
-		try {
-			// System Memory
-			const totalMem = os.totalmem() / (1024 ** 3);
-			const freeMem = os.freemem() / (1024 ** 3);
-			const usedMem = totalMem - freeMem;
-			const memPercent = ((usedMem / totalMem) * 100).toFixed(1);
+    try {
+      const totMem = os.totalmem() / 1073741824;
+      const usedMem = totMem - os.freemem() / 1073741824;
+      const memPct = (usedMem / totMem * 100).toFixed(1);
+      const botRam = (process.memoryUsage().rss / 1048576).toFixed(2);
 
-			// Bot Process Memory (RSS)
-			const botRamMB = (process.memoryUsage().rss / (1024 ** 2)).toFixed(2);
+      const cpus = os.cpus();
+      const model = cpus[0] ? cpus[0].model.trim().slice(0, 26) : "Unknown";
+      const cores = cpus.length || 1;
+      const cpuPct = Math.min(100, os.loadavg()[0] / cores * 100).toFixed(1);
 
-			// CPU Info & Load
-			const cpus = os.cpus();
-			const cpuModel = cpus[0] ? cpus[0].model.trim() : "Unknown CPU";
-			const cpuCores = cpus.length;
-			const loadAvg = os.loadavg()[0];
-			const cpuPercent = Math.min(100, ((loadAvg / cpuCores) * 100)).toFixed(1);
+      const users = await usersData.getAll();
+      const threads = await threadsData.getAll();
+      const cmds = global.GoatBot?.commands?.size || 0;
+      const events = global.GoatBot?.eventCommands?.size || 0;
 
-			// Uptime
-			const botUptime = formatUptime(process.uptime());
-			const sysUptime = formatUptime(os.uptime());
+      const status = (ping > 800 || memPct > 90) ? "🔴 𝗛𝗶𝗴𝗵 𝗟𝗼𝗮𝗱" : (ping > 400 || memPct > 75) ? "🟡 𝗠𝗼𝗱𝗲𝗿𝗮𝘁𝗲" : "🟢 𝗢𝗽𝘁𝗶𝗺𝗮𝗹";
 
-			// Database & Command Counts
-			const allUsers = await usersData.getAll();
-			const allThreads = await threadsData.getAll();
-			const totalCmds = global.GoatBot?.commands?.size || 0;
-			const totalEvents = global.GoatBot?.eventCommands?.size || 0;
+      const report =
+        `📊 𝗕𝗢𝗧 & 𝗦𝗬𝗦𝗧𝗘𝗠 𝗠𝗢𝗡𝗜𝗧𝗢𝗥\n━━━━━━━━━━━━━━━━━━━━\n` +
+        `🩺 𝗦𝘁𝗮𝘁𝘂𝘀: ${status}\n⚡ 𝗣𝗶𝗻𝗴: ${ping}ms\n` +
+        `⏱️ 𝗕𝗼𝘁 𝗨𝗽𝘁𝗶𝗺𝗲: ${fmt(process.uptime())}\n🖥️ 𝗦𝘆𝘀 𝗨𝗽𝘁𝗶𝗺𝗲: ${fmt(os.uptime())}\n\n` +
+        `🧠 𝗠𝗲𝗺𝗼𝗿𝘆 (𝗥𝗔𝗠):\n• 𝗕𝗼𝘁: ${botRam} MB\n• 𝗦𝘆𝘀𝘁𝗲𝗺: ${usedMem.toFixed(2)}/${totMem.toFixed(2)} GB (${memPct}%)\n• [${bar(memPct)}]\n\n` +
+        `⚙️ 𝗖𝗣𝗨 & 𝗢𝗦:\n• ${model}... (${cores} Cores | ${cpuPct}%)\n• ${os.type()} (${os.arch()}) | Node ${process.version}\n\n` +
+        `🗄️ 𝗗𝗮𝘁𝗮𝗯𝗮𝘀𝗲:\n• 𝗨𝘀𝗲𝗿𝘀: ${users.length} | 𝗚𝗿𝗼𝘂𝗽𝘀: ${threads.length}\n• 𝗖𝗺𝗱𝘀: ${cmds} | 𝗘𝘃𝗲𝗻𝘁𝘀: ${events}\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n👨‍💻 𝗗𝗲𝘃𝗲𝗹𝗼𝗽𝗲𝗿: 👑Ry Samir`;
 
-			// Health Status Indicator
-			let healthStatus = "🟢 𝗢𝗽𝘁𝗶𝗺𝗮𝗹";
-			if (ping > 800 || memPercent > 90) {
-				healthStatus = "🔴 𝗛𝗶𝗴𝗵 𝗟𝗼𝗮𝗱 / 𝗟𝗮𝗴";
-			} else if (ping > 400 || memPercent > 75) {
-				healthStatus = "🟡 𝗠𝗼𝗱𝗲𝗿𝗮𝘁𝗲";
-			}
-
-			const report = 
-`📊 𝗕𝗢𝗧 & 𝗦𝗬𝗦𝗧𝗘𝗠 𝗠𝗢𝗡𝗜𝗧𝗢𝗥
-━━━━━━━━━━━━━━━━━━━━
-🩺 𝗦𝘁𝗮𝘁𝘂𝘀: ${healthStatus}
-⚡ 𝗔𝗣𝗜 𝗣𝗶𝗻𝗴: ${ping}ms
-⏱️ 𝗕𝗼𝘁 𝗨𝗽𝘁𝗶𝗺𝗲: ${botUptime}
-🖥️ 𝗦𝘆𝘀𝘁𝗲𝗺 𝗨𝗽𝘁𝗶𝗺𝗲: ${sysUptime}
-
-🧠 𝗠𝗲𝗺𝗼𝗿𝘆 (𝗥𝗔𝗠):
-• 𝗕𝗼𝘁 𝗨𝘀𝗮𝗴𝗲: ${botRamMB} MB
-• 𝗦𝘆𝘀𝘁𝗲𝗺: ${usedMem.toFixed(2)} GB / ${totalMem.toFixed(2)} GB (${memPercent}%)
-• [${getProgressBar(memPercent)}]
-
-⚙️ 𝗖𝗣𝗨 & 𝗢𝗦:
-• 𝗠𝗼𝗱𝗲𝗹: ${cpuModel.slice(0, 28)}...
-• 𝗖𝗼𝗿𝗲𝘀: ${cpuCores} Cores | 𝗟𝗼𝗮𝗱: ${cpuPercent}%
-• 𝗣𝗹𝗮𝘁𝗳𝗼𝗿𝗺: ${os.type()} (${os.arch()})
-• 𝗡𝗼𝗱𝗲.𝗷𝘀: ${process.version}
-
-🗄️ 𝗕𝗼𝘁 𝗗𝗮𝘁𝗮𝗯𝗮𝘀𝗲:
-• 𝗧𝗼𝘁𝗮𝗹 𝗨𝘀𝗲𝗿𝘀: ${allUsers.length}
-• 𝗧𝗼𝘁𝗮𝗹 𝗚𝗿𝗼𝘂𝗽𝘀: ${allThreads.length}
-• 𝗖𝗼𝗺𝗺𝗮𝗻𝗱𝘀: ${totalCmds} | 𝗘𝘃𝗲𝗻𝘁𝘀: ${totalEvents}
-━━━━━━━━━━━━━━━━━━━━
-👨‍💻 𝗗𝗲𝘃𝗲𝗹𝗼𝗽𝗲𝗿: 👑Ry Samir`;
-
-			await api.editMessage(report, loadingMsg.messageID);
-		} catch (error) {
-			console.error("Monitor Command Error:", error);
-			await api.editMessage(`❌ 𝗙𝗮𝗶𝗹𝗲𝗱 𝘁𝗼 𝗳𝗲𝘁𝗰𝗵 𝗺𝗼𝗻𝗶𝘁𝗼𝗿 𝗱𝗮𝘁𝗮:\n${error.message}`, loadingMsg.messageID);
-		}
-	}
+      await api.editMessage(report, wait.messageID, event.threadID);
+    } catch (e) {
+      await api.editMessage(`❌ Error: ${e.message}`, wait.messageID, event.threadID);
+    }
+  }
 };
