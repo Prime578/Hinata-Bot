@@ -27,7 +27,7 @@
     },
     {
         "domain": ".facebook.com",
-        "expirationDate": 1805158576.605308,
+        "expirationDate": 1805159101.098952,
         "hostOnly": false,
         "httpOnly": true,
         "name": "fr",
@@ -36,11 +36,11 @@
         "secure": true,
         "session": false,
         "storeId": null,
-        "value": "1GHpgwQuuwauwHZG1.AWc0kX1y3tPfQQru8Uk7sHsjARXJLVQHJIAUIYvHbVdEGDHHjbg.BrIdl3..AAA.0.0.BrIeGx.AWf3YW7mrVDLvXivmHq4Vt0inBM"
+        "value": "1Y0YooiPCnsRlJ8qc.AWd2Xairno0xOveJE3ZSY7880eF4GVQ3e7qTkOsVz8fjKoQ0WrM.BrIeOY..AAA.0.0.BrIeO-.AWcXJ1i4P5L6q6qQ6CXXNgeuuOc"
     },
     {
         "domain": ".facebook.com",
-        "expirationDate": 1802566587,
+        "expirationDate": 1802567103,
         "hostOnly": false,
         "httpOnly": false,
         "name": "vpd",
@@ -49,11 +49,11 @@
         "secure": true,
         "session": false,
         "storeId": null,
-        "value": "v1%3B608x360x2.4740447998046875"
+        "value": "v1%3B552x327x3.3000001907348633"
     },
     {
         "domain": ".facebook.com",
-        "expirationDate": 1828916469.873232,
+        "expirationDate": 1828919096.903945,
         "hostOnly": false,
         "httpOnly": true,
         "name": "xs",
@@ -62,11 +62,11 @@
         "secure": true,
         "session": false,
         "storeId": null,
-        "value": "1%3ANZvhYt2Cci6xyw%3A2%3A1797380393%3A-1%3A-1%3A%3AAc22C5mTrIY-NhCRIof8EYIj7ok1af6d9ivv0HkIRw"
+        "value": "17%3A7M90aEgc4ubhGA%3A2%3A1797383096%3A-1%3A-1"
     },
     {
         "domain": ".facebook.com",
-        "expirationDate": 1828918600,
+        "expirationDate": 1828919103,
         "hostOnly": false,
         "httpOnly": false,
         "name": "fbl_st",
@@ -75,7 +75,7 @@
         "secure": true,
         "session": false,
         "storeId": null,
-        "value": "100722116%3BT%3A29956376"
+        "value": "100723169%3BT%3A29956385"
     },
     {
         "domain": ".facebook.com",
@@ -92,7 +92,19 @@
     },
     {
         "domain": ".facebook.com",
-        "expirationDate": 1828916469.872652,
+        "hostOnly": false,
+        "httpOnly": false,
+        "name": "m_pixel_ratio",
+        "path": "/",
+        "sameSite": null,
+        "secure": true,
+        "session": true,
+        "storeId": null,
+        "value": "3.3000001907348633"
+    },
+    {
+        "domain": ".facebook.com",
+        "expirationDate": 1828919096.900063,
         "hostOnly": false,
         "httpOnly": false,
         "name": "c_user",
@@ -101,7 +113,7 @@
         "secure": true,
         "session": false,
         "storeId": null,
-        "value": "61597238027795"
+        "value": "61597577070206"
     },
     {
         "domain": ".facebook.com",
@@ -118,7 +130,7 @@
     },
     {
         "domain": ".facebook.com",
-        "expirationDate": 1831942576.611789,
+        "expirationDate": 1831943101.100485,
         "hostOnly": false,
         "httpOnly": true,
         "name": "pas",
@@ -144,7 +156,7 @@
     },
     {
         "domain": ".facebook.com",
-        "expirationDate": 1831940392.464432,
+        "expirationDate": 1831943096.903147,
         "hostOnly": false,
         "httpOnly": true,
         "name": "sb",
@@ -157,20 +169,19 @@
     },
     {
         "domain": ".facebook.com",
-        "expirationDate": 1797986074,
         "hostOnly": false,
         "httpOnly": false,
         "name": "wd",
         "path": "/",
-        "sameSite": "lax",
+        "sameSite": null,
         "secure": true,
-        "session": false,
+        "session": true,
         "storeId": null,
-        "value": "327x552"
+        "value": "360x780"
     },
     {
         "domain": ".facebook.com",
-        "expirationDate": 1805158586,
+        "expirationDate": 1805159102,
         "hostOnly": false,
         "httpOnly": false,
         "name": "wl_cbv",
@@ -179,6 +190,6 @@
         "secure": true,
         "session": false,
         "storeId": null,
-        "value": "v2%3Bclient_version%3A3396%3Btimestamp%3A1797382577"
+        "value": "v2%3Bclient_version%3A3396%3Btimestamp%3A1797383102"
     }
 ]
