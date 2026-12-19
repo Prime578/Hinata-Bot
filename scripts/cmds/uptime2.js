@@ -67,13 +67,16 @@ async function core(ctx) {
   let id = await send(ctx, frames[0]);
   const ping = Date.now() - start;
 
+  // Edit kaj korle ek message-ei animation cholbe.
+  // Edit fail hole loading message ta rekhe dibe, bar bar delete korbe na.
+  let editWorks = true;
   for (let i = 1; i < frames.length; i++) {
     await sleep(650);
+    if (!editWorks) continue;
     try {
       await edit(ctx, frames[i], id);
     } catch (e) {
-      await unsend(ctx, id);
-      id = await send(ctx, frames[i]);
+      editWorks = false;
     }
   }
 
@@ -94,12 +97,15 @@ async function core(ctx) {
     "🔥 Bot ekdom fresh ache!\n" +
     "👤 Author: Ry Samir";
 
-  try {
-    await edit(ctx, finalText, id);
-  } catch (e) {
-    await unsend(ctx, id);
-    await send(ctx, finalText);
+  if (editWorks) {
+    try {
+      await edit(ctx, finalText, id);
+      return;
+    } catch (e) {}
   }
+  // Shudhu 1 bar delete kore final answer dibe
+  await unsend(ctx, id);
+  await send(ctx, finalText);
 }
 
 async function handler(a, b, c) {
@@ -141,7 +147,7 @@ module.exports = {
   config: {
     name: "uptime2",
     aliases: ["up2", "runtime2", "online2"],
-    version: "2.0.0",
+    version: "2.1.0",
     author: "Ry Samir",
     credits: "Ry Samir",
     countDown: 5,
