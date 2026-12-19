@@ -179,14 +179,16 @@ async function handler(a, b, c) {
       ? ["🔓 Group khola chilo...", "🔐 Lock lagano hocche...", "🔒 Lock hoye gese! 🥺"]
       : ["🔒 Group lock chilo...", "🔐 Lock khula hocche...", "🔓 Unlock hoye gese! 🎉"];
 
+    // Ekta loading message: edit cholle animation ek message-ei hobe (0 delete),
+    // edit na cholle loading ta rekhe sheshe shudhu 1 bar delete hobe.
     let id = await send(ctx, frames[0]);
-    for (let i = 1; i < frames.length; i++) {
+    let canEdit = true;
+    for (let i = 1; i < frames.length && canEdit; i++) {
       await sleep(600);
       try {
         await edit(ctx, frames[i], id);
       } catch (e) {
-        await unsend(ctx, id);
-        id = await send(ctx, frames[i]);
+        canEdit = false;
       }
     }
     await sleep(400);
@@ -202,9 +204,19 @@ async function handler(a, b, c) {
         "Ekhon shobai abar message dite parbe.\n\n" +
         "👤 Author: Ry Samir";
 
-    await unsend(ctx, id);
-    if (caller.id) await send(ctx, { body, mentions: [{ tag, id: caller.id }] });
-    else await send(ctx, body);
+    if (canEdit) {
+      try {
+        await edit(ctx, body, id);
+      } catch (e) {
+        await unsend(ctx, id);
+        if (caller.id) await send(ctx, { body, mentions: [{ tag, id: caller.id }] });
+        else await send(ctx, body);
+      }
+    } else {
+      await unsend(ctx, id);
+      if (caller.id) await send(ctx, { body, mentions: [{ tag, id: caller.id }] });
+      else await send(ctx, body);
+    }
   } catch (err) {
     console.error("[lock2]", err);
     try {
@@ -247,7 +259,7 @@ module.exports = {
   config: {
     name: "lock2",
     aliases: ["lockgroup", "grouplock"],
-    version: "1.0.0",
+    version: "1.1.0",
     author: "Ry Samir",
     credits: "Ry Samir",
     countDown: 5,
